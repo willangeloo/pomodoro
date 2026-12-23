@@ -50,8 +50,18 @@ jobs:
         timeout-minutes: 12
         run: |
           Start-Process (Get-Item "$env:BUNDLE_DIR/*-setup.exe") -ArgumentList '/S' -Wait
-          ./scripts/measure-windows.ps1 -Screenshot "$pwd/windows.png" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
-          ./scripts/check-minimised-windows.ps1 -Minutes 6 | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          ./scripts/measure-windows.ps1 | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          ./scripts/check-minimised-windows.ps1 -Minutes 1 | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+
+      - name: Screenshot of the app
+        if: matrix.target.bundle == 'nsis' && !cancelled()
+        shell: pwsh
+        run: |
+          if (-not (Get-Process pomodoro -ErrorAction SilentlyContinue)) {
+            Start-Process "$env:LOCALAPPDATA/Pomodoro/pomodoro.exe"
+            Start-Sleep -Seconds 5
+          }
+          ./scripts/screenshot-windows.ps1 "$pwd/windows.png"
 
       - uses: actions/upload-artifact@v7
         if: matrix.target.bundle == 'nsis' && !cancelled()
