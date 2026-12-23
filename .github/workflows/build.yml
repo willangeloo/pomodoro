@@ -51,7 +51,8 @@ jobs:
         run: |
           Start-Process (Get-Item "$env:BUNDLE_DIR/*-setup.exe") -ArgumentList '/S' -Wait
           ./scripts/measure-windows.ps1 | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
-          ./scripts/check-minimised-windows.ps1 -Minutes 1 | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          # Browsers slow down hidden pages further after 5 minutes, so a shorter block would prove little.
+          ./scripts/check-minimised-windows.ps1 -Minutes 6 | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
 
       - name: Screenshot of the app
         if: matrix.target.bundle == 'nsis' && !cancelled()

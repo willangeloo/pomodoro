@@ -28,12 +28,12 @@ foreach ($n in 1..$Starts) {
 $connections = @()
 foreach ($second in 1..$IdleSeconds) {
     $ids = Get-Tree $app.Process.Id
-    $connections += Get-NetTCPConnection -ErrorAction SilentlyContinue |
+    $connections += Get-NetTCPConnection |
         Where-Object { $ids -contains [int]$_.OwningProcess -and $_.RemoteAddress -notin '127.0.0.1', '::1', '0.0.0.0', '::' } |
         ForEach-Object { "$($_.RemoteAddress):$($_.RemotePort)" }
     Start-Sleep -Seconds 1
 }
-"Network connections of the app and its WebView2 processes (N5): $(if ($connections) { ($connections | Sort-Object -Unique) -join ', ' } else { 'none' })"
+"TCP connections of the app and its WebView2 processes, sampled each second for $IdleSeconds s after start (N5): $(if ($connections) { ($connections | Sort-Object -Unique) -join ', ' } else { 'none' })"
 $private = (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $ids -contains [int]$_.IDProcess } |
     Measure-Object WorkingSetPrivate -Sum).Sum
 $total = (Get-Process -Id $ids -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum

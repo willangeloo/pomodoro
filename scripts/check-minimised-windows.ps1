@@ -26,6 +26,8 @@ Add-Type -AssemblyName System.Windows.Forms
 Start-Sleep -Seconds 1
 "Title after Space: $([Win]::Title($app.Window))"
 [void][Win]::ShowWindow($app.Window, 6) # minimise
+Start-Sleep -Seconds 1
+if (-not [Win]::IsIconic($app.Window)) { throw 'The window was not minimised' }
 
 $limit = [DateTime]::UtcNow.AddSeconds($Minutes * 60 + 90)
 do {
@@ -35,5 +37,6 @@ do {
 } until ($record)
 $late = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - $record.endedAt
 "Minimised block of $Minutes min: $($record.status), noticed $late ms after its end"
+if (-not [Win]::IsIconic($app.Window)) { throw 'The window did not stay minimised' }
 if ($record.status -ne 'completed' -or $late -gt 2000) { throw 'Too late or not completed' }
 Stop-Pomodoro $app
