@@ -1,0 +1,25 @@
+import { invoke } from '@tauri-apps/api/core';
+import type { Platform } from './platform';
+
+/** A failure here (a title that is not updated) must not disturb the timer. */
+const ignore = (error: unknown) => console.warn(error);
+
+/** The desktop app. Every command is in src-tauri/src/lib.rs. */
+export const tauriPlatform: Platform = {
+  storage: {
+    load: () => invoke<string | null>('load_data'),
+    save: (contents) => invoke('save_data', { contents }),
+    setAside: () => invoke<string>('set_aside_data'),
+  },
+  notifier: {
+    show: (title, body) => invoke('notify', { title, body }),
+  },
+  window: {
+    setTitle: (title) => void invoke('set_title', { title }).catch(ignore),
+    setCompact: (compact) => void invoke('set_compact', { compact }).catch(ignore),
+  },
+  files: {
+    saveText: (name, contents) => invoke<boolean>('save_text_file', { name, contents }),
+  },
+  ready: () => void invoke('show_window').catch(ignore),
+};
