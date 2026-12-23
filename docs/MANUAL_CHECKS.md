@@ -16,10 +16,10 @@ These need a person at a Windows 10 or 11 computer. They take about 10 minutes.
 | N7 | Set Windows display scaling to 125% and 150% | Nothing is cut off |
 | N3, N4 | Close the app, then run the command below | Ready within 2 s; at most 150 MB |
 
-In PowerShell, in the folder that has `scripts/measure-windows.ps1`:
+In PowerShell, in a copy of this repository (**Code → Download ZIP** on GitHub):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File measure-windows.ps1
+powershell -ExecutionPolicy Bypass -File scripts\measure-windows.ps1
 ```
 
 For memory you can also look at Task Manager → Processes → Pomodoro (the group, including its WebView2 processes).

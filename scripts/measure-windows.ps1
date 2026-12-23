@@ -1,46 +1,45 @@
 # Measures start time (N4) and idle memory (N3) of Pomodoro on Windows.
-# Close Pomodoro first, then run:  powershell -ExecutionPolicy Bypass -File measure-windows.ps1
+# Close Pomodoro first, then run:  powershell -ExecutionPolicy Bypass -File scripts\measure-windows.ps1
 param(
     [string]$Exe = "$env:LOCALAPPDATA\Pomodoro\pomodoro.exe",
     [int]$Starts = 3,
-    [int]$IdleSeconds = 20
+    [int]$IdleSeconds = 20,
+    [string]$Screenshot
 )
-$ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/windows-app.ps1"
 
 function Get-Tree([int]$Id) {
     $all = Get-CimInstance Win32_Process
     $ids = @($Id)
     do {
         $before = $ids.Count
-        $ids = @($ids + ($all | Where-Object { $ids -contains $_.ParentProcessId }).ProcessId | Sort-Object -Unique)
+        $children = @($all | Where-Object { $ids -contains $_.ParentProcessId } | ForEach-Object { [int]$_.ProcessId })
+        $ids = @($ids + $children | Sort-Object -Unique)
     } while ($ids.Count -gt $before)
     $ids
 }
 
-$process = $null
 foreach ($n in 1..$Starts) {
-    $watch = [Diagnostics.Stopwatch]::StartNew()
-    $process = Start-Process $Exe -PassThru
-    # The app shows its window when the first screen has been drawn (or after 3 seconds at the latest).
-    while (-not $process.HasExited -and $process.MainWindowHandle -eq 0) {
-        if ($watch.Elapsed.TotalSeconds -gt 30) { throw 'No window after 30 seconds' }
-        Start-Sleep -Milliseconds 20
-        $process.Refresh()
-    }
-    if ($process.HasExited) { throw "The app closed by itself, exit code $($process.ExitCode)" }
-    "Start ${n}: window ready after $([math]::Round($watch.Elapsed.TotalSeconds, 2)) s (limit 2 s)"
-    if ($n -lt $Starts) {
-        [void]$process.CloseMainWindow()
-        [void]$process.WaitForExit(10000)
-        Start-Sleep -Seconds 2
-    }
+    if ($n -gt 1) { Stop-Pomodoro $app }
+    $app = Start-Pomodoro $Exe
+    # The window appears when the first screen has been drawn, or after 3 seconds at the latest.
+    "Start ${n}: window ready after $($app.Seconds) s (limit 2 s)"
 }
 
 Start-Sleep -Seconds $IdleSeconds
-$ids = Get-Tree $process.Id
-$private = (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $ids -contains $_.IDProcess } |
+$ids = Get-Tree $app.Process.Id
+$private = (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $ids -contains [int]$_.IDProcess } |
     Measure-Object WorkingSetPrivate -Sum).Sum
 $total = (Get-Process -Id $ids -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum
+if ($ids.Count -lt 2 -or $private -lt 5MB) { throw "Not a believable result: $($ids.Count) processes, $private bytes" }
 "Idle memory, $($ids.Count) processes: $([math]::Round($private / 1MB)) MB private, as Task Manager shows it (limit 150 MB)"
 "Idle memory counting shared pages in every process: $([math]::Round($total / 1MB)) MB"
-[void]$process.CloseMainWindow()
+
+if ($Screenshot) {
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $image = New-Object Drawing.Bitmap $area.Width, $area.Height
+    [Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [Drawing.Point]::Empty, $area.Size)
+    $image.Save($Screenshot)
+}
+Stop-Pomodoro $app
