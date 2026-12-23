@@ -6,6 +6,7 @@ import type { Task } from '../core/types';
 import { strings } from '../i18n';
 
 const t = strings.tasks;
+const DOUBLE_CLICK_MS = 500;
 
 interface Props {
   task?: Task;
@@ -19,6 +20,7 @@ export function TaskForm({ task, onSubmit, children }: Props) {
   const nameRef = useRef<HTMLInputElement>(null);
   const estimateRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<TaskError | null>(null);
+  const addedAt = useRef(-Infinity);
   const id = useId();
   const nameError = error === 'nameEmpty' || error === 'nameTooLong';
 
@@ -26,9 +28,12 @@ export function TaskForm({ task, onSubmit, children }: Props) {
     event.preventDefault();
     const name = nameRef.current!;
     const estimate = estimateRef.current!;
+    // The second click of a double click, on the form that was just cleared.
+    if (name.value === '' && event.timeStamp - addedAt.current < DOUBLE_CLICK_MS) return;
     const result = onSubmit(name.value, readEstimate(estimate));
     setError(result);
     if (result === null) {
+      addedAt.current = event.timeStamp;
       name.value = '';
       estimate.value = '';
     }

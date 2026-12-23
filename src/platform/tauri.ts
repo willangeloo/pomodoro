@@ -21,5 +21,12 @@ export const tauriPlatform: Platform = {
   files: {
     saveText: (name, contents) => invoke<boolean>('save_text_file', { name, contents }),
   },
-  ready: () => void invoke('show_window').catch(ignore),
+  ready: () => {
+    // The browser's own menu has "Reload", which would interrupt a running block. Text fields keep
+    // theirs for copy and paste.
+    document.addEventListener('contextmenu', (event) => {
+      if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+    });
+    void invoke('show_window').catch(ignore);
+  },
 };

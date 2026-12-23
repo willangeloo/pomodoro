@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'preact/hooks';
+import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { App } from '../core/app';
 import type { BackupError } from '../core/backup';
 import type { FilePort } from '../core/ports';
@@ -50,7 +50,13 @@ export function SettingsSection({ app, settings, files }: { app: App; settings: 
 function NumberField({ app, setting, value }: { app: App; setting: NumberSetting; value: number }) {
   const { min, max } = LIMITS[setting];
   const [refused, setRefused] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
   const id = useId();
+
+  // Not `value={value}`: that would undo what the user is typing at every tick of the clock.
+  useLayoutEffect(() => {
+    field.current!.value = String(value);
+  }, [value]);
 
   const save = (input: HTMLInputElement) => {
     if (input.value === String(value)) return;
@@ -64,12 +70,12 @@ function NumberField({ app, setting, value }: { app: App; setting: NumberSetting
     <div class="field">
       <label for={id}>{t[setting]}</label>
       <input
+        ref={field}
         id={id}
         type="number"
         min={min}
         max={max}
         step={1}
-        value={value}
         aria-describedby={refused ? `${id}-error` : undefined}
         onChange={(event) => save(event.currentTarget)}
         onKeyDown={(event) => event.key === 'Enter' && save(event.currentTarget)}

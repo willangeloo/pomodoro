@@ -1,4 +1,4 @@
-import { useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { App } from '../core/app';
 import { completedBlocks } from '../core/tasks';
 import type { AppData, Task } from '../core/types';
@@ -13,6 +13,16 @@ export function TasksSection({ app, data }: { app: App; data: AppData }) {
   const [editing, setEditing] = useState<Task | null>(null);
   const [deleting, setDeleting] = useState<Task | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const focusHeading = useRef(false);
+
+  // After a delete or a move to the other list the focused button is gone, so focus needs a new place.
+  // This has to wait until the change is drawn: nothing outside an open dialog can take focus.
+  useLayoutEffect(() => {
+    if (!focusHeading.current) return;
+    focusHeading.current = false;
+    heading.current?.focus();
+  });
+
   const open = data.tasks.filter((task) => !task.done);
   const done = data.tasks.filter((task) => task.done);
 
@@ -25,6 +35,10 @@ export function TasksSection({ app, data }: { app: App; data: AppData }) {
       blocks={completedBlocks(data.history, task.id)}
       first={index === 0}
       last={index === list.length - 1}
+      onDone={() => {
+        focusHeading.current = true;
+        app.setTaskDone(task.id, !task.done);
+      }}
       onEdit={() => setEditing(task)}
       onDelete={() => setDeleting(task)}
     />
@@ -87,9 +101,8 @@ export function TasksSection({ app, data }: { app: App; data: AppData }) {
               class="primary"
               onClick={() => {
                 app.deleteTask(deleting.id);
+                focusHeading.current = true;
                 setDeleting(null);
-                // The button that opened the dialog is gone, so focus needs a new place.
-                heading.current?.focus();
               }}
             >
               {t.deleteConfirm}
@@ -108,11 +121,12 @@ interface RowProps {
   blocks: number;
   first: boolean;
   last: boolean;
+  onDone: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-function TaskRow({ app, task, active, blocks, first, last, onEdit, onDelete }: RowProps) {
+function TaskRow({ app, task, active, blocks, first, last, onDone, onEdit, onDelete }: RowProps) {
   const { id, name, estimate, done } = task;
   const iconButton = (icon: Parameters<typeof Icon>[0]['name'], label: string, onClick: () => void, disabled = false) => (
     // aria-disabled instead of disabled: the button keeps focus when a task reaches the end of the list.
@@ -129,7 +143,7 @@ function TaskRow({ app, task, active, blocks, first, last, onEdit, onDelete }: R
         class={done ? 'check checked' : 'check'}
         aria-label={doneLabel}
         title={doneLabel}
-        onClick={() => app.setTaskDone(id, !done)}
+        onClick={onDone}
       >
         {done && <Icon name="check" />}
       </button>

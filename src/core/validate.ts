@@ -93,7 +93,7 @@ function task(value: unknown): Task {
 
 function record(value: unknown): FocusRecord {
   const r = object(value);
-  return {
+  const result = {
     id: text(r.id),
     startedAt: time(r.startedAt),
     endedAt: time(r.endedAt),
@@ -103,6 +103,9 @@ function record(value: unknown): FocusRecord {
     taskName: nullable(r.taskName, text),
     status: oneOf(r.status, ['completed', 'interrupted']),
   };
+  // The end may be before the start: the app itself records that when the system clock is moved back.
+  check(result.actualMs <= result.plannedMs && result.plannedMs <= LIMITS.focusMinutes.max * 60_000);
+  return result;
 }
 
 function userData(value: unknown): UserData {

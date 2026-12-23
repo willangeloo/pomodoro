@@ -42,6 +42,7 @@ button {
   background: var(--surface);
   cursor: pointer;
 }
+.notice button, .block-alert button { flex: none; }
 button:hover { border-color: currentColor; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 button[aria-disabled='true'] { opacity: 0.35; cursor: default; }
@@ -156,7 +157,7 @@ nav button[aria-current] { border-bottom-color: var(--accent); font-weight: 600;
 .compact .timer-strip h1 { font-size: 1rem; }
 .compact .timer-body { margin: 0; padding: 0 0.75rem 0.5rem; }
 .compact .time { font-size: 3.5rem; }
-.compact .current-task { -webkit-line-clamp: 1; font-size: 0.875rem; }
+.compact .current-task { display: block; white-space: nowrap; text-overflow: ellipsis; font-size: 0.875rem; }
 .compact .timer-actions { margin-top: 0.4rem; }
 .compact .block-alert { margin-top: auto; padding: 0.4rem 0.75rem; font-size: 0.875rem; }
 

@@ -55,6 +55,11 @@ export class App {
   private lastDay = '';
   private saveNeeded = false;
   private saving = false;
+  /** When a write last failed; null when everything is saved. */
+  private failedAt: number | null = null;
+  private reportFailure = true;
+  /** The last clock reading, to notice a clock that was moved back. */
+  private lastNow = 0;
   private saved: Promise<void> = Promise.resolve();
   /** False when the unreadable file is still in place and must not be overwritten. */
   private canSave = true;
@@ -104,8 +109,9 @@ export class App {
   // Timer
 
   tick(): void {
-    if (this.endIfDue()) return;
     const now = this.deps.now();
+    if (this.failedAt !== null && Math.abs(now - this.failedAt) >= HEARTBEAT_MS) this.save(false);
+    if (this.endIfDue()) return;
     const { timer: t } = this.data;
     if (t.status === 'running' && Math.abs(now - (t.lastSeenAt ?? 0)) >= HEARTBEAT_MS) {
       this.change({ timer: { ...t, lastSeenAt: now } });
@@ -157,12 +163,15 @@ export class App {
   }
 
   /**
-   * Ends the running block if its time is up. Every action calls this first, so that a click in the
-   * moment between the end and the next tick is not applied to the block that follows.
+   * Ends the running block if its time is up. Every action that can affect a block calls this first, so
+   * that a click between the end and the next tick changes neither the finished block nor the next one.
    */
   private endIfDue(): boolean {
-    const { timer: t, settings } = this.data;
     const now = this.deps.now();
+    const followed = timer.followClock(this.data.timer, this.lastNow, now);
+    this.lastNow = now;
+    if (followed !== this.data.timer) this.change({ timer: followed });
+    const { timer: t, settings } = this.data;
     const transition = timer.finishIfDue(t, settings, now);
     if (!transition) return false;
     const next = settings.autoStart ? timer.start(transition.timer, now) : transition.timer;
@@ -209,6 +218,7 @@ export class App {
 
   /** Returns false, changing nothing, when a number is outside its limits. */
   updateSettings(patch: Partial<Settings>): boolean {
+    this.endIfDue();
     const settings = { ...this.data.settings, ...patch };
     const numbers = Object.keys(LIMITS) as NumberSetting[];
     if (!numbers.every((key) => isAllowed(key, settings[key]))) return false;
@@ -237,6 +247,7 @@ export class App {
   }
 
   deleteTask(id: string): void {
+    this.endIfDue();
     const { tasks, activeTaskId } = this.data;
     this.change({
       tasks: tasks.filter((t) => t.id !== id),
@@ -261,12 +272,14 @@ export class App {
 
   /** Done tasks cannot be active. */
   setActiveTask(id: string | null): void {
+    this.endIfDue();
     if (id !== null && !this.data.tasks.some((t) => t.id === id && !t.done)) return;
     this.change({ activeTaskId: id });
   }
 
   /** Marking the active task done leaves no task active. */
   setTaskDone(id: string, done: boolean): void {
+    this.endIfDue();
     this.patchTask(id, { done });
     if (done && this.data.activeTaskId === id) this.change({ activeTaskId: null });
   }
@@ -335,8 +348,10 @@ export class App {
     return changed;
   }
 
-  private save(): void {
+  /** A failure is reported unless this is only a retry; the user already knows then. */
+  private save(report = true): void {
     if (!this.canSave) return;
+    this.reportFailure = report;
     this.saveNeeded = true;
     if (!this.saving) this.saved = this.writeUntilSaved();
   }
@@ -348,9 +363,11 @@ export class App {
       this.saveNeeded = false;
       try {
         await this.deps.storage.save(JSON.stringify({ version: DATA_VERSION, ...this.data }));
+        this.failedAt = null;
         if (this.current.notice?.type === 'saveFailed') this.set({ notice: null });
       } catch {
-        this.set({ notice: { type: 'saveFailed' } });
+        this.failedAt = this.deps.now();
+        if (this.reportFailure) this.set({ notice: { type: 'saveFailed' } });
       }
     }
     this.saving = false;

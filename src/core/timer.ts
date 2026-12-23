@@ -107,12 +107,21 @@ export function finishIfDue(timer: TimerState, settings: Settings, now: number):
     ended: {
       startedAt: timer.startedAt,
       // The moment the time was up, even if we only notice later.
-      endedAt: timer.resumedAt + timer.plannedMs - timer.elapsedMs,
+      endedAt: Math.max(timer.startedAt, timer.resumedAt + timer.plannedMs - timer.elapsedMs),
       plannedMs: timer.plannedMs,
       actualMs: timer.plannedMs,
       status: 'completed',
     },
   };
+}
+
+/**
+ * Keeps the time already counted when the system clock was moved back since `before`, the last time
+ * it was read. Without this the block would stand still until the clock had caught up.
+ */
+export function followClock(timer: TimerState, before: number, now: number): TimerState {
+  if (timer.status !== 'running' || now >= before) return timer;
+  return { ...timer, elapsedMs: elapsedMs(timer, before), resumedAt: now, lastSeenAt: now };
 }
 
 /** Applies changed settings: an idle block takes the new duration, a started one keeps its own. */

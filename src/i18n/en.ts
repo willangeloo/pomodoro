@@ -1,3 +1,5 @@
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 /**
  * Every text the user can see. To translate the app, copy this file (for example to pt-BR.ts),
  * translate the values, and select it in index.ts.
@@ -50,10 +52,10 @@ export const en = {
     optional: 'optional',
     add: 'Add task',
     empty: 'No tasks yet. Add one to see where your focus time goes.',
-    doneHeading: (count: number) => `Done (${count})`,
+    doneHeading: (tasks: number) => `Done (${tasks})`,
     progress: (done: number, estimate: number | null) => (estimate === null ? `${done}` : `${done} / ${estimate}`),
     progressLabel: (done: number, estimate: number | null) =>
-      estimate === null ? `${done} focus blocks completed` : `${done} of ${estimate} estimated focus blocks completed`,
+      estimate === null ? `${count(done, 'focus block', 'focus blocks')} completed` : `${done} of ${estimate} estimated focus blocks completed`,
     activate: (name: string) => `Activate ${name}`,
     deactivate: (name: string) => `Deactivate ${name}`,
     activateShort: 'Activate',
@@ -121,7 +123,7 @@ export const en = {
     exportFailed: 'The file could not be saved.',
     importHeading: 'Replace your data?',
     importBody: (tasks: number, blocks: number) =>
-      `The backup has ${tasks} tasks and ${blocks} focus blocks. Importing it replaces your current tasks, history and settings, and resets the timer.`,
+      `The backup has ${count(tasks, 'task', 'tasks')} and ${count(blocks, 'focus block', 'focus blocks')}. Importing it replaces your current tasks, history and settings, and resets the timer.`,
     importConfirm: 'Replace my data',
     importDone: 'Backup imported.',
     importErrors: {

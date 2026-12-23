@@ -4,6 +4,11 @@ import { strings } from '../i18n';
 
 const t = strings.timer;
 
+/** Ignores the second click of a double click, which would pause at once or skip two blocks. */
+const once = (action: () => void) => (event: MouseEvent) => {
+  if (event.detail <= 1) action();
+};
+
 export function TimerPanel({ app, state }: { app: App; state: AppState }) {
   const { timer, settings, tasks, activeTaskId } = state.data;
   const task = tasks.find((candidate) => candidate.id === activeTaskId);
@@ -35,12 +40,12 @@ export function TimerPanel({ app, state }: { app: App; state: AppState }) {
           {task ? t.workingOn(task.name) : t.noTask}
         </p>
         <div class="timer-actions">
-          <button type="button" class="main-action" onClick={() => app.toggle()}>
+          <button type="button" class="main-action" onClick={once(() => app.toggle())}>
             {mainAction}
           </button>
           {!state.compact && (
             <>
-              <button type="button" onClick={() => app.skip()}>
+              <button type="button" onClick={once(() => app.skip())}>
                 {t.skip}
               </button>
               <button type="button" onClick={() => app.reset()}>

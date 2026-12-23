@@ -25,7 +25,9 @@ fn resize(window: &WebviewWindow, normal: &NormalSize, compact: bool) -> tauri::
     let mut normal = normal.0.lock().unwrap_or_else(|e| e.into_inner());
     if compact {
         window.unmaximize()?;
-        *normal = Some(window.inner_size()?);
+        if normal.is_none() {
+            *normal = Some(window.inner_size()?);
+        }
         window.set_min_size(Some(COMPACT))?;
         window.set_size(COMPACT)?;
     } else if let Some(size) = normal.take() {
