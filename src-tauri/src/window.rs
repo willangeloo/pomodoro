@@ -1,0 +1,44 @@
+//! Desktop-only window handling: the compact mode and the single window.
+
+use std::sync::Mutex;
+
+use tauri::{AppHandle, LogicalSize, Manager, PhysicalSize, State, WebviewWindow};
+
+const COMPACT: LogicalSize<f64> = LogicalSize::new(340.0, 200.0);
+// Keep in step with minWidth and minHeight in tauri.conf.json.
+const NORMAL_MIN: LogicalSize<f64> = LogicalSize::new(360.0, 400.0);
+
+/// The size to go back to when leaving compact mode.
+#[derive(Default)]
+pub struct NormalSize(Mutex<Option<PhysicalSize<u32>>>);
+
+#[tauri::command]
+pub fn set_compact(
+    window: WebviewWindow,
+    normal: State<'_, NormalSize>,
+    compact: bool,
+) -> Result<(), String> {
+    resize(&window, &normal, compact).map_err(|e| e.to_string())
+}
+
+fn resize(window: &WebviewWindow, normal: &NormalSize, compact: bool) -> tauri::Result<()> {
+    let mut normal = normal.0.lock().unwrap_or_else(|e| e.into_inner());
+    if compact {
+        window.unmaximize()?;
+        *normal = Some(window.inner_size()?);
+        window.set_min_size(Some(COMPACT))?;
+        window.set_size(COMPACT)?;
+    } else if let Some(size) = normal.take() {
+        window.set_size(size)?;
+        window.set_min_size(Some(NORMAL_MIN))?;
+    }
+    window.set_always_on_top(compact)
+}
+
+pub fn bring_to_front(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
