@@ -1,0 +1,63 @@
+# Test plan
+
+Every contract id and what proves it. Test names start with the contract id.
+
+- **unit**: Vitest, `tests/unit/`, no browser and no real clock. Run: `npm run test`
+- **e2e**: Playwright driving Chrome on the built web UI, `tests/e2e/`, with a fake clock. Run: `npm run test:e2e`
+- **rust**: `cargo test` in `src-tauri/`
+- **check**: a script or CI step
+- **manual**: owner, on Windows, using `docs/MANUAL_CHECKS.md`
+
+| Id | Proof |
+|---|---|
+| P-F1-01 | unit: initial state · e2e: fresh start shows Focus 25:00 and Start |
+| P-F1-02 | unit: remaining time and mm:ss formatting · e2e: counts down each second |
+| P-F1-03 | unit: pause/resume · e2e |
+| P-F1-04 | unit: full cycle, 4th block, other intervals · e2e: focus ends, short break is next |
+| P-F1-05 | unit: skip from each block type · e2e |
+| P-F1-06 | unit: reset while running, paused, idle · e2e |
+| P-F1-07 | unit: limits 1/90, 2/10, outside, non-whole · e2e: visible message and old value kept |
+| P-F1-08 | unit: one late tick gives the right time, late end · e2e: clock jumps with no ticks between |
+| P-F1-09 | e2e: block type and cycle count visible in every view, also at 360 px and in compact mode |
+| P-F1-10 | e2e: document title while running · unit: window port gets the title |
+| P-F1-11 | e2e: Space toggles; typing a space in a text field does not |
+| P-F1-12 | unit: off by default, on starts next block · e2e: setting |
+| P-F2-01 | unit: 1/200/201 characters, blank, estimate 1/20/0/21 · e2e |
+| P-F2-02 | unit: edit, delete, reorder · e2e incl. confirmation and cancel |
+| P-F2-03 | unit: only completed blocks credit the active task · e2e: "2 / 4" |
+| P-F2-04 | unit: done/undo · e2e: collapsible Done list |
+| P-F2-05 | unit: history keeps task name after delete · e2e |
+| P-F2-06 | unit: round trip · e2e: accents and emoji after reload · rust: UTF-8 round trip |
+| P-F3-01 | unit: sound and notification with ended and next block, for each block type · e2e: Notification stub |
+| P-F3-02 | manual · supporting: unit P-F1-08, worker ticker |
+| P-F3-03 | unit: mute stops sound, not notification · e2e: setting |
+| P-F3-04 | unit: notifier throws/rejects → sound and in-app alert · e2e: permission denied |
+| P-F4-01 | unit: record fields for completed and interrupted |
+| P-F4-02 | unit: interrupted excluded from every total |
+| P-F4-03 | unit: today's totals · e2e |
+| P-F4-04 | unit: week Monday–Sunday, Sunday edge, daylight-saving week · e2e |
+| P-F4-05 | unit: 7 days with zeros · e2e: 7 bars |
+| P-F4-06 | unit: block across midnight |
+| P-F4-07 | unit: order and filter · e2e |
+| P-F5-01 | unit: save and load · e2e: reload · rust: write, reopen, read |
+| P-F5-02 | unit: load with a running block · e2e: reload mid-block |
+| P-F5-03 | e2e: default follows system, light, dark |
+| P-F5-04 | unit: invalid JSON/shape → copy kept, empty data, notice · e2e: notice · rust: bad file renamed, not lost |
+| P-F5-05 | check: README section |
+| P-F6-01 | unit: header, quoting of comma/quote/line break · e2e: downloaded file |
+| P-F6-02 | unit: backup content and version · e2e: downloaded file |
+| P-F6-03 | unit: export → import round trip · e2e: confirm and cancel |
+| P-F6-04 | unit: not JSON, wrong format, wrong version, bad fields; data unchanged · e2e: message |
+| P-F7-01 | e2e: compact view content and start/pause · check: desktop build under Xvfb is resized and "above" · manual on Windows |
+| N1 | check: release workflow; CI builds the same installer on every pull request; per-user install mode · owner pushes the tag |
+| N2 | check: CI fails when the installer is over 20 MB |
+| N3 | check: `scripts/measure-windows.ps1` on the Windows runner · manual |
+| N4 | check: same script, launch to visible, rendered window · manual |
+| N5 | e2e: no request leaves the app's own origin · check: content security policy, no HTTP client in our code |
+| N6 | check: dependency list and source review |
+| N7 | e2e: keyboard-only path, visible focus, contrast in both themes, no overflow 360–1920 px and at 125%/150%, confirmations |
+| N8 | check: `src/core` is type-checked without DOM types and lint forbids platform imports · doc: `docs/ARCHITECTURE.md` |
+| N9 | check: `.github/workflows/ci.yml` runs and is green |
+| N10 | check: lockfiles committed, `scripts/check-licenses.mjs` |
+| N11 | check: files exist, README sections |
+| N12 | unit: scan of UI source finds no hard-coded text; all text in `src/i18n/en.ts` |

@@ -4,3 +4,20 @@ Every choice the builder makes that the brief and contract don't settle. Newest 
 
 | # | Date (UTC) | Topic | Options considered | Chosen | Why | How to change later |
 |---|---|---|---|---|---|---|
+| 1 | 2026-12-23 | Stack | see ADR-0001 | Tauri 2 + TypeScript + Preact | budgets N1–N4, N8 | new ADR |
+| 2 | 2026-12-23 | When the brief and contract differ on CSV | CSV for history only / history and tasks | CSV for history (with task name); JSON holds everything | contract P-F6-01/02 outranks brief F6 | add a tasks CSV in `core/csv.ts` |
+| 3 | 2026-12-23 | Skip or reset of a block that was never started | record / ignore | nothing is recorded | no block ran, so there is nothing to interrupt | `core/timer.ts` |
+| 4 | 2026-12-23 | Does a skipped focus block count in the cycle? | yes / no | no; the next block is a short break | contract: long break after every 4th *completed* block | `core/timer.ts` |
+| 5 | 2026-12-23 | When does the cycle count go back to 0? | when the long break starts / ends | when the long break ends or is skipped | the user sees 4 of 4 during the long break | `core/timer.ts` |
+| 6 | 2026-12-23 | Alerts on Skip | alert / silent | silent | the user is present and caused it | `core/app.ts` |
+| 7 | 2026-12-23 | Auto-start and Skip | always / never / only if the skipped block was running | only if it was running | skipping an idle block should not start the clock unexpectedly | `core/app.ts` |
+| 8 | 2026-12-23 | Confirmation for Skip and Reset | ask / do not ask | do not ask | P-F1-05 says "at once"; nothing is deleted, the partial block is saved as interrupted | `ui/` |
+| 9 | 2026-12-23 | Changing a duration during a block | apply now / to the next block | an idle block updates at once; a started block keeps its length | a running countdown should not jump | `core/timer.ts` |
+| 10 | 2026-12-23 | App closed during a focus block | drop it / save as interrupted / resume | saved as interrupted with the time last known (saved at least every 30 s); the block starts again at full length | keeps history honest (brief §7), never counts as completed | `core/timer.ts` `recover` |
+| 11 | 2026-12-23 | Which task gets the block | active at start / at end | active when the block ends | matches "each completed focus block is added to the active task's count" | `core/app.ts` |
+| 12 | 2026-12-23 | Renaming a task | history keeps old name / follows | history follows the rename; after deletion the last name stays | one name per task when filtering | `core/tasks.ts` |
+| 13 | 2026-12-23 | Space key on a focused button | native click / start-pause | start-pause everywhere except text fields and open dialogs; Enter activates buttons | literal reading of P-F1-11; every action still works with Enter | `ui/` |
+| 14 | 2026-12-23 | Compact mode | second window / same window resized | same window, smaller and always on top | less memory, no state to sync | `WindowPort.setCompact` |
+| 15 | 2026-12-23 | "Check for updates" link | in the app / README only | README only | not a contract item; the brief lists auto-update as a non-goal | add the opener plugin |
+| 16 | 2026-12-23 | Focused minutes in totals | completed only / include interrupted | completed only | P-F4-02: interrupted never counts toward totals | `core/stats.ts` |
+| 17 | 2026-12-23 | Importing a backup | merge / replace | replaces all data and resets the timer, after a confirmation that says so | "restores" in P-F6-03 | `core/app.ts` |
