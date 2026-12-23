@@ -129,7 +129,7 @@ interface RowProps {
 
 function TaskRow({ app, task, active, blocks, first, last, onDone, onEdit, onDelete }: RowProps) {
   const { id, name, estimate, done } = task;
-  const iconButton = (icon: Parameters<typeof Icon>[0]['name'], label: string, onClick: () => void, disabled = false) => (
+  const iconButton = (icon: Parameters<typeof Icon>[0]['name'], label: string, onClick: (event: MouseEvent) => void, disabled = false) => (
     // aria-disabled instead of disabled: the button keeps focus when a task reaches the end of the list.
     <button type="button" class="icon-button" aria-label={label} title={label} aria-disabled={disabled} onClick={onClick}>
       <Icon name={icon} />
@@ -165,8 +165,8 @@ function TaskRow({ app, task, active, blocks, first, last, onDone, onEdit, onDel
             >
               {active ? t.deactivateShort : t.activateShort}
             </button>
-            {iconButton('up', t.moveUp(name), () => app.moveTask(id, -1), first)}
-            {iconButton('down', t.moveDown(name), () => app.moveTask(id, 1), last)}
+            {iconButton('up', t.moveUp(name), once(() => app.moveTask(id, -1)), first)}
+            {iconButton('down', t.moveDown(name), once(() => app.moveTask(id, 1)), last)}
           </>
         )}
         {iconButton('edit', t.edit(name), onEdit)}
