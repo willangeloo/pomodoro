@@ -1,0 +1,62 @@
+name: Build installers
+
+# Used by CI (Windows only) and by the release (all systems).
+on:
+  workflow_call:
+    inputs:
+      targets:
+        description: JSON list of {os, bundle}
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.target.bundle }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(inputs.targets) }}
+    runs-on: ${{ matrix.target.os }}
+    # Windows must work; the others are a bonus and may not hold up a release.
+    continue-on-error: ${{ matrix.target.bundle != 'nsis' }}
+    env:
+      BUNDLE_DIR: src-tauri/target/release/bundle/${{ matrix.target.bundle }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - if: matrix.target.bundle == 'deb'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: npm ci
+      - run: npm run tauri -- build --bundles ${{ matrix.target.bundle }} -- --locked
+
+      - name: Installer is at most 20 MB
+        if: matrix.target.bundle == 'nsis'
+        shell: pwsh
+        run: |
+          $file = Get-Item "$env:BUNDLE_DIR/*-setup.exe"
+          $mb = [math]::Round($file.Length / 1MB, 2)
+          "Installer: $($file.Name), $mb MB (limit 20 MB)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          if ($file.Length -gt 20MB) { exit 1 }
+
+      - name: Install for the current user, then measure start time and memory
+        if: matrix.target.bundle == 'nsis'
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          Start-Process (Get-Item "$env:BUNDLE_DIR/*-setup.exe") -ArgumentList '/S' -Wait
+          ./scripts/measure-windows.ps1 | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-${{ matrix.target.bundle }}
+          path: |
+            ${{ env.BUNDLE_DIR }}/*.exe
+            ${{ env.BUNDLE_DIR }}/*.dmg
+            ${{ env.BUNDLE_DIR }}/*.deb
+          if-no-files-found: error
