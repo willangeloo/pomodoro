@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, LogicalSize, Manager, PhysicalSize, State, WebviewWindow};
 
-const COMPACT: LogicalSize<f64> = LogicalSize::new(340.0, 200.0);
+const COMPACT: LogicalSize<f64> = LogicalSize::new(340.0, 240.0);
 // Keep in step with minWidth and minHeight in tauri.conf.json.
 const NORMAL_MIN: LogicalSize<f64> = LogicalSize::new(360.0, 400.0);
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addTask, blockType, button, currentTask, cycleCount, open, s, timeLeft } from './helpers';
+import { addTask, blockType, button, currentTask, cycleCount, open, runBlock, s, timeLeft } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await open(page);
@@ -39,4 +39,17 @@ test('P-F7-01 fits a small window with no task and a long task name', async ({ p
   await button(page, s.timer.compact).click();
   await expect(timeLeft(page)).toBeInViewport();
   await expect(button(page, s.timer.start)).toBeInViewport();
+});
+
+test('P-F7-01 P-F1-09 the end-of-block alert does not cover the time or block type', async ({ page }) => {
+  await button(page, s.timer.compact).click();
+  await page.setViewportSize({ width: 340, height: 240 });
+  await runBlock(page);
+  const alert = page.getByRole('alert');
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  const top = (await alert.boundingBox())!.y;
+  for (const part of [blockType(page), cycleCount(page), timeLeft(page), button(page, s.timer.start)]) {
+    const box = (await part.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(top);
+  }
 });
