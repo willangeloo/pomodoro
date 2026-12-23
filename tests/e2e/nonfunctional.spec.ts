@@ -220,6 +220,52 @@ test('N7 a task can be added, used and deleted with the keyboard only', async ({
   await expect(page.getByRole('switch', { name: s.settings.muted })).toHaveAttribute('aria-checked', 'true');
 });
 
+test('N7 editing, reordering, settings, history filter, import and compact work with the keyboard only', async ({ page }) => {
+  await open(page);
+  const press = async (target: Locator) => {
+    await tabTo(page, target);
+    await page.keyboard.press('Enter');
+  };
+  const nav = page.getByRole('navigation', { name: s.nav.label });
+  await tabTo(page, nameField(page));
+  for (const name of ['Alpha', 'Bravo']) {
+    await page.keyboard.type(name);
+    await page.keyboard.press('Enter');
+  }
+  await press(button(page, s.tasks.moveUp('Bravo')));
+  await expect(page.getByTestId('open-tasks').getByRole('listitem').first()).toContainText('Bravo');
+  await press(button(page, s.tasks.edit('Alpha')));
+  await page.keyboard.press('End');
+  await page.keyboard.type(' two');
+  await page.keyboard.press('Enter');
+  await expect(taskItem(page, 'Alpha two')).toBeVisible();
+  await press(button(page, s.tasks.markDone('Alpha two')));
+  await press(page.locator('summary'));
+  await press(button(page, s.tasks.markNotDone('Alpha two')));
+  await expect(taskItem(page, 'Alpha two')).toBeVisible();
+
+  await press(nav.getByRole('button', { name: s.nav.settings }));
+  await tabTo(page, page.getByLabel(s.settings.focusMinutes));
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect(timeLeft(page)).toHaveText('26:00');
+  await tabTo(page, page.getByRole('radio', { name: s.settings.themes.system }));
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  const picker = page.waitForEvent('filechooser');
+  await press(button(page, s.settings.importBackup));
+  await picker;
+
+  await press(nav.getByRole('button', { name: s.nav.history }));
+  const filter = page.getByRole('combobox', { name: s.history.filter });
+  await tabTo(page, filter);
+  await page.keyboard.press('ArrowDown');
+  await expect(filter).toHaveValue('none');
+  await press(button(page, s.timer.compact));
+  await press(button(page, s.timer.exitCompact));
+  await expect(nav).toBeVisible();
+});
+
 test('N7 replacing data asks for confirmation and Escape refuses it', async ({ page }) => {
   await open(page);
   await addTask(page, 'Keep me');

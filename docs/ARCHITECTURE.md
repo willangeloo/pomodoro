@@ -36,7 +36,7 @@ Two checks in CI protect this: `tsconfig.core.json` compiles `src/core` without 
 Tauri builds the same project for Android, so the core, the UI and the Rust shell are reused. The layout already works from 360 px.
 
 1. Install Android Studio and the Rust Android targets, then run `npm run tauri android init`.
-2. The Rust code compiles for mobile already: `run()` is the mobile entry point, and the window handling (`src-tauri/src/window.rs`) and the single-instance plugin are desktop-only. `StoragePort` needs no change, because `app_data_dir` is the app's private folder there.
+2. The Rust code is written to compile for mobile, but this has not been tried yet: `run()` is the mobile entry point, and the window handling (`src-tauri/src/window.rs`) and the single-instance plugin are desktop-only. `StoragePort` needs no change, because `app_data_dir` is the app's private folder there.
 3. Write `src/platform/android.ts`:
    - **Notifications.** Android stops apps in the background, so a notification must be *scheduled* when a block starts and cancelled on pause, skip or reset. The Tauri notification plugin supports scheduling. This needs one addition to `NotifierPort` (`schedule(at, title, body)` and `cancel()`), called where `App` starts and stops the timer. Ask for the notification permission at the first start.
    - **Window.** `setCompact` does nothing; hide the button.

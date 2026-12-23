@@ -22,9 +22,12 @@ export function AppView({ app, files }: { app: App; files: FilePort }) {
       {state.notice && !state.compact && (
         <div class="notice" role="alert">
           <p>{noticeText(state.notice)}</p>
-          <button type="button" onClick={() => app.dismissNotice()}>
-            {strings.notice.dismiss}
-          </button>
+          {/* Stays while nothing is being saved, so that nobody works on without knowing. */}
+          {!(state.notice.type === 'dataUnreadable' && state.notice.copy === null) && (
+            <button type="button" onClick={() => app.dismissNotice()}>
+              {strings.notice.dismiss}
+            </button>
+          )}
         </div>
       )}
       <TimerPanel app={app} state={state} />

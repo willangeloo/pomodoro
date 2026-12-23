@@ -37,6 +37,22 @@ describe('regressions', () => {
     expect((await device.open()).state.data.tasks).toHaveLength(1);
   });
 
+  it('P-F5-01 a dismissed save failure stays dismissed while a block runs', async () => {
+    const device = new FakeDevice();
+    const app = await device.open();
+    app.start();
+    await app.whenSaved();
+    device.failSave = true;
+    app.addTask('Alpha', null);
+    await app.whenSaved();
+    app.dismissNotice();
+    for (let i = 0; i < 5; i++) {
+      device.jump(app, 31_000);
+      await app.whenSaved();
+    }
+    expect(app.state.notice).toBeNull();
+  });
+
   it.each([
     ['longer than any block', { plannedMs: 1e300, actualMs: 1e300 }],
     ['real time over planned time', { plannedMs: MINUTE, actualMs: 2 * MINUTE }],

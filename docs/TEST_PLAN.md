@@ -29,7 +29,7 @@ Every contract id and what proves it. Test names start with the contract id.
 | P-F2-05 | unit: history keeps task name after delete · e2e |
 | P-F2-06 | unit: round trip · e2e: accents and emoji after reload · rust: UTF-8 round trip |
 | P-F3-01 | unit: sound and notification with ended and next block, for each block type · e2e: Notification stub |
-| P-F3-02 | manual · supporting: unit P-F1-08, worker ticker |
+| P-F3-02 | check: `scripts/check-minimised-windows.ps1` in CI (the block ends on time while minimised on Windows) · manual: sound and notification |
 | P-F3-03 | unit: mute stops sound, not notification · e2e: setting |
 | P-F3-04 | unit: notifier throws/rejects → sound and in-app alert · e2e: permission denied |
 | P-F4-01 | unit: record fields for completed and interrupted |
@@ -48,14 +48,14 @@ Every contract id and what proves it. Test names start with the contract id.
 | P-F6-02 | unit: backup content and version · e2e: downloaded file |
 | P-F6-03 | unit: export → import round trip · e2e: confirm and cancel |
 | P-F6-04 | unit: not JSON, wrong format, wrong version, bad fields; data unchanged · e2e: message |
-| P-F7-01 | e2e: compact view content and start/pause · check: desktop build under Xvfb is resized and "above" · manual on Windows |
+| P-F7-01 | e2e: compact view content and start/pause · check: desktop build under Xvfb is resized and "above" (done by hand, result in the run log) · manual on Windows |
 | N1 | check: release workflow; CI builds the same installer on every pull request; per-user install mode · owner pushes the tag |
 | N2 | check: CI fails when the installer is over 20 MB |
 | N3 | check: `scripts/measure-windows.ps1` on the Windows runner · manual |
 | N4 | check: same script, launch to visible, rendered window · manual |
-| N5 | e2e: no request leaves the app's own origin · check: content security policy, no HTTP client in our code |
+| N5 | e2e: no request leaves the app's own origin · check: content security policy, no HTTP client in our code; `scripts/measure-windows.ps1` lists connections of all processes of the app |
 | N6 | check: dependency list and source review |
-| N7 | e2e: keyboard-only path, visible focus, contrast in both themes, no overflow 360–1920 px and at 125%/150%, confirmations |
+| N7 | e2e: keyboard-only paths (tasks, reorder, edit, settings, import, history, compact), visible focus, contrast in both themes, no overflow 360–1920 px and at 125%/150%, confirmations |
 | N8 | check: `src/core` is type-checked without DOM types and lint forbids platform imports · doc: `docs/ARCHITECTURE.md` |
 | N9 | check: `.github/workflows/ci.yml` runs and is green |
 | N10 | check: lockfiles committed, `scripts/check-licenses.mjs` |

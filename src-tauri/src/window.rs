@@ -8,9 +8,9 @@ const COMPACT: LogicalSize<f64> = LogicalSize::new(340.0, 240.0);
 // Keep in step with minWidth and minHeight in tauri.conf.json.
 const NORMAL_MIN: LogicalSize<f64> = LogicalSize::new(360.0, 400.0);
 
-/// The size to go back to when leaving compact mode.
+/// The size to go back to when leaving compact mode, and whether the window was maximised.
 #[derive(Default)]
-pub struct NormalSize(Mutex<Option<PhysicalSize<u32>>>);
+pub struct NormalSize(Mutex<Option<(PhysicalSize<u32>, bool)>>);
 
 #[tauri::command]
 pub fn set_compact(
@@ -24,15 +24,19 @@ pub fn set_compact(
 fn resize(window: &WebviewWindow, normal: &NormalSize, compact: bool) -> tauri::Result<()> {
     let mut normal = normal.0.lock().unwrap_or_else(|e| e.into_inner());
     if compact {
+        let maximized = window.is_maximized()?;
         window.unmaximize()?;
         if normal.is_none() {
-            *normal = Some(window.inner_size()?);
+            *normal = Some((window.inner_size()?, maximized));
         }
         window.set_min_size(Some(COMPACT))?;
         window.set_size(COMPACT)?;
-    } else if let Some(size) = normal.take() {
+    } else if let Some((size, maximized)) = normal.take() {
         window.set_size(size)?;
         window.set_min_size(Some(NORMAL_MIN))?;
+        if maximized {
+            window.maximize()?;
+        }
     }
     window.set_always_on_top(compact)
 }

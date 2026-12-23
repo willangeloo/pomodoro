@@ -6,6 +6,7 @@ import { LIMITS, type NumberSetting } from '../core/settings';
 import type { Settings, Theme, UserData } from '../core/types';
 import { strings } from '../i18n';
 import { Dialog } from './Dialog';
+import { once } from './once';
 
 const t = strings.settings;
 const NUMBERS: NumberSetting[] = ['focusMinutes', 'shortBreakMinutes', 'longBreakMinutes', 'longBreakInterval'];
@@ -91,7 +92,7 @@ function NumberField({ app, setting, value }: { app: App; setting: NumberSetting
 
 function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
   return (
-    <button type="button" role="switch" class="switch" aria-checked={on} onClick={() => onChange(!on)}>
+    <button type="button" role="switch" class="switch" aria-checked={on} onClick={once(() => onChange(!on))}>
       <span class="track" aria-hidden="true" />
       {label}
     </button>

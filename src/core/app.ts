@@ -114,7 +114,8 @@ export class App {
     if (this.endIfDue()) return;
     const { timer: t } = this.data;
     if (t.status === 'running' && Math.abs(now - (t.lastSeenAt ?? 0)) >= HEARTBEAT_MS) {
-      this.change({ timer: { ...t, lastSeenAt: now } });
+      this.set({ data: { ...this.data, timer: { ...t, lastSeenAt: now } } });
+      this.save(this.failedAt === null);
     } else if (this.updateTitle() || this.dayChanged()) {
       this.emit();
     }

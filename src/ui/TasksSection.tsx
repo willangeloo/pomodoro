@@ -5,6 +5,7 @@ import type { AppData, Task } from '../core/types';
 import { strings } from '../i18n';
 import { Dialog } from './Dialog';
 import { Icon } from './Icon';
+import { once } from './once';
 import { TaskForm } from './TaskForm';
 
 const t = strings.tasks;
@@ -20,7 +21,7 @@ export function TasksSection({ app, data }: { app: App; data: AppData }) {
   useLayoutEffect(() => {
     if (!focusHeading.current) return;
     focusHeading.current = false;
-    heading.current?.focus();
+    heading.current?.focus({ preventScroll: true });
   });
 
   const open = data.tasks.filter((task) => !task.done);
@@ -143,7 +144,7 @@ function TaskRow({ app, task, active, blocks, first, last, onDone, onEdit, onDel
         class={done ? 'check checked' : 'check'}
         aria-label={doneLabel}
         title={doneLabel}
-        onClick={onDone}
+        onClick={once(onDone)}
       >
         {done && <Icon name="check" />}
       </button>
@@ -160,7 +161,7 @@ function TaskRow({ app, task, active, blocks, first, last, onDone, onEdit, onDel
             <button
               type="button"
               aria-label={active ? t.deactivate(name) : t.activate(name)}
-              onClick={() => app.setActiveTask(active ? null : id)}
+              onClick={once(() => app.setActiveTask(active ? null : id))}
             >
               {active ? t.deactivateShort : t.activateShort}
             </button>

@@ -61,3 +61,24 @@ test('P-F7-01 the compact window shows the beginning of a long task name', async
   });
   expect(lines).toBe(1);
 });
+
+test('P-F2-04 a double click marks one task done, not the one that moves into its place', async ({ page }) => {
+  await open(page);
+  await addTask(page, 'Alpha');
+  await addTask(page, 'Bravo');
+  await button(page, s.tasks.markDone('Alpha')).dblclick();
+  await expect(page.getByText(s.tasks.doneHeading(1))).toBeVisible();
+  await expect(taskItem(page, 'Bravo')).toBeVisible();
+});
+
+test('N7 marking a task done keeps the scroll position', async ({ page }) => {
+  await open(page);
+  for (let i = 10; i < 30; i++) await addTask(page, `Task ${i}`);
+  const target = button(page, s.tasks.markDone('Task 27'));
+  await target.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(200);
+  await target.click();
+  await expect(target).toHaveCount(0);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+});

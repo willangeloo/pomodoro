@@ -1,13 +1,9 @@
 import type { App, AppState } from '../core/app';
 import { formatTime } from '../core/timer';
 import { strings } from '../i18n';
+import { once } from './once';
 
 const t = strings.timer;
-
-/** Ignores the second click of a double click, which would pause at once or skip two blocks. */
-const once = (action: () => void) => (event: MouseEvent) => {
-  if (event.detail <= 1) action();
-};
 
 export function TimerPanel({ app, state }: { app: App; state: AppState }) {
   const { timer, settings, tasks, activeTaskId } = state.data;
@@ -53,7 +49,7 @@ export function TimerPanel({ app, state }: { app: App; state: AppState }) {
               </button>
             </>
           )}
-          <button type="button" class="compact-toggle" onClick={() => app.setCompact(!state.compact)}>
+          <button type="button" class="compact-toggle" onClick={once(() => app.setCompact(!state.compact))}>
             {state.compact ? t.exitCompact : t.compact}
           </button>
         </div>
