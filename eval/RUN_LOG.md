@@ -7,7 +7,7 @@
 
 ## Next step
 
-Builder: read the 6-minute minimised result in the newest CI run, put it under P-F1-08, open the pull request. Then for the owner: merge the pull request, push the tag `v1.0.0`, and do the checks in `docs/MANUAL_CHECKS.md`.
+Builder: done. For the owner: merge the pull request, push the tag `v1.0.0`, and do the checks in `docs/MANUAL_CHECKS.md`.
 
 ## Milestones
 
@@ -17,7 +17,7 @@ Builder: read the 6-minute minimised result in the newest CI run, put it under P
 | M1 First runnable build | 2026-12-23T15:13:00Z | 2026-12-23T15:22:50Z | 3 | 1 | 0 | F1 to F7 were written against tests prepared in parallel, so M1 and most M2 code arrived together. Start time approximate |
 | M2 Must features | 2026-12-23T15:22:50Z | 2026-12-23T15:38:27Z | 7 | 4 | 0 | `reviewer` and `qa-tester` ran; the must-fix and all other findings fixed |
 | M3 Release & non-functional | 2026-12-23T15:25:00Z | 2026-12-23T15:54:00Z | 5 CI runs | 2 | 0 | Overlapped with M2 and M4: CI built on Windows while reviews ran |
-| M4 Final QA & PR | 2026-12-23T15:39:00Z | (open) | 4 | 3 | 0 | Fresh `reviewer` and `qa-tester`, then a re-check of the last fixes. Test-run counts in this table are approximate |
+| M4 Final QA & PR | 2026-12-23T15:39:00Z | 2026-12-23T16:05:00Z | 4 | 3 | 0 | Fresh `reviewer` and `qa-tester`, then a re-check of the last fixes. Test-run counts in this table are approximate |
 
 ## Subagent calls
 
@@ -84,7 +84,7 @@ Nothing stopped the work. Two steps are left to the owner:
 | Id | Result | Evidence |
 |---|---|---|
 | P-F1-01 to P-F1-07 | pass | unit, e2e |
-| P-F1-08 | pass | unit, e2e; Windows CI: a 1-minute block that ended while minimised was noticed after 81 ms; 6-minute test running |
+| P-F1-08 | pass | unit, e2e; Windows CI: a 6-minute block that ended while the window was minimised was noticed 0.4 s after its end |
 | P-F1-09, P-F1-10, P-F1-11 | pass | e2e |
 | P-F1-12 | pass | unit, e2e |
 | P-F2-01 to P-F2-06 | pass | unit, e2e; P-F2-06 also `cargo test` |
@@ -102,7 +102,7 @@ Nothing stopped the work. Two steps are left to the owner:
 | N1 | partial | The same workflow builds and installs the per-user Windows installer in CI. The release itself runs when the owner pushes a tag |
 | N2 | pass | 1.21 MB; CI fails above 20 MB |
 | N3 | pass in CI, **owner to confirm** | 63 MB on the Windows runner |
-| N4 | partial, **owner to measure** | 0.55 s on the Windows runner, but 6.9 s for the very first start after installing |
+| N4 | partial, **owner to measure** | 0.4 to 0.6 s on the Windows runner, but 6.4 to 6.9 s for the very first start after installing |
 | N5 | pass | e2e; no HTTP client in the code; the content security policy blocks other hosts; Windows CI: no TCP connections seen in 20 one-second samples after start. This cannot rule out short connections by the WebView2 runtime |
 | N6 | pass | Dependency list and source reviewed |
 | N7 | pass | e2e: keyboard, focus, contrast, 360–1920 px, 125% and 150% |
@@ -117,8 +117,8 @@ Nothing stopped the work. Two steps are left to the owner:
 | Budget | Measured | How |
 |---|---|---|
 | Download ≤ 20 MB | **1.21 MB** | CI, installer file |
-| Idle memory ≤ 150 MB | **63 MB** private, 7 processes, as Task Manager counts it. 312 MB if memory shared between the processes is counted once for each | `scripts/measure-windows.ps1` on a CI runner, 20 s after start |
-| Usable in 2 s | **0.56 s and 0.54 s**; **6.86 s** for the first start after installing | Same script: launch until the drawn window is visible. A CI runner is not an ordinary laptop, so the owner should measure |
+| Idle memory ≤ 150 MB | **63 MB** private, 7 processes, as Task Manager counts it. 312 to 313 MB if memory shared between the processes is counted once for each | `scripts/measure-windows.ps1` on a CI runner, 20 s after start |
+| Usable in 2 s | **0.4 to 0.6 s**; **6.4 to 6.9 s** for the first start after installing (two CI runs) | Same script: launch until the drawn window is visible. A CI runner is not an ordinary laptop, so the owner should measure |
 
 ### Unrequested changes, blocked items
 
@@ -134,5 +134,5 @@ See the sections above.
 
 ### Usage
 
-See `eval/usage-log.md`.
+17.51M tokens, about $18.97 at list price: $13.42 for the main session, $5.55 for 7 subagent calls. Taken just before the pull request was opened; details in `eval/usage-log.md`.
 

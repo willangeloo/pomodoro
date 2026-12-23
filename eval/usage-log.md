@@ -26,3 +26,13 @@ Not taken at the end of each milestone (missed while the milestones overlapped).
 | test-writer (unit) | 1 | 5 | 198.9k | 59% | 24.5k | 100% | 0.41 |
 
 Total: 14.17M tokens, about $16.91 at list price.
+
+## M4 Final QA & PR, 2026-12-23T16:04Z
+
+The subagent rows are the same as above; only the main session has grown.
+
+| group | sessions | requests | total tokens | cache-read % | output | subagent share | est. cost USD |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| main | 1 | 53 | 13.54M | 96% | 139.7k | 0% | 13.42 |
+
+Total with subagents: 17.51M tokens, about $18.97 at list price.
