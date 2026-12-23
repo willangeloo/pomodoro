@@ -22,13 +22,16 @@ public static class Win {
         return text.ToString();
     }
 
-    // The visible window of the process that has a title, or zero.
+    static bool IsApp(string title) { return title == "Pomodoro" || title.Contains("\u00b7"); }
+
+    // The visible app window of the process, or zero. The single-instance plugin has a window too: an empty
+    // one named "app.pomodoro.desktop-siw".
     public static IntPtr Find(int processId) {
         IntPtr found = IntPtr.Zero;
         EnumWindows((window, data) => {
             uint owner;
             GetWindowThreadProcessId(window, out owner);
-            if (owner != processId || !IsWindowVisible(window) || Title(window) == "") return true;
+            if (owner != processId || !IsWindowVisible(window) || !IsApp(Title(window))) return true;
             found = window;
             return false;
         }, IntPtr.Zero);
