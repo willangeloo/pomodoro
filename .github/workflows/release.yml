@@ -29,6 +29,8 @@ jobs:
 
   publish:
     needs: [ci, other-systems]
+    # Windows is enough: GitHub may have no macOS machine free, which counts as cancelled, not as failed.
+    if: ${{ !cancelled() && needs.ci.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
