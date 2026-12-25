@@ -1,0 +1,78 @@
+name: Build installers
+
+# Used by CI (Windows only) and by the release (all systems).
+on:
+  workflow_call:
+    inputs:
+      targets:
+        description: JSON list of {os, bundle}
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.target.bundle }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(inputs.targets) }}
+    runs-on: ${{ matrix.target.os }}
+    # Windows must work; the others are a bonus and may not hold up a release.
+    continue-on-error: ${{ matrix.target.bundle != 'nsis' }}
+    env:
+      BUNDLE_DIR: src-tauri/target/release/bundle/${{ matrix.target.bundle }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - if: matrix.target.bundle == 'deb'
+        run: sudo apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=5 update && sudo apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=5 install -y libwebkit2gtk-4.1-dev librsvg2-dev
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: npm ci
+      - run: npm run tauri -- build --bundles ${{ matrix.target.bundle }} -- --locked
+
+      - name: Installer is at most 20 MB
+        if: matrix.target.bundle == 'nsis'
+        shell: pwsh
+        run: |
+          $file = Get-Item "$env:BUNDLE_DIR/*-setup.exe"
+          $mb = [math]::Round($file.Length / 1MB, 2)
+          "Installer: $($file.Name), $mb MB (limit 20 MB)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          if ($file.Length -gt 20MB) { exit 1 }
+
+      - name: Install for the current user, then check the real app
+        if: matrix.target.bundle == 'nsis'
+        shell: pwsh
+        timeout-minutes: 12
+        run: |
+          Start-Process (Get-Item "$env:BUNDLE_DIR/*-setup.exe") -ArgumentList '/S' -Wait
+          ./scripts/measure-windows.ps1 | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          # Browsers slow down hidden pages further after 5 minutes, so a shorter block would prove little.
+          ./scripts/check-minimised-windows.ps1 -Minutes 6 | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+
+      - name: Screenshot of the app
+        if: matrix.target.bundle == 'nsis' && !cancelled()
+        shell: pwsh
+        run: |
+          if (-not (Get-Process pomodoro -ErrorAction SilentlyContinue)) {
+            Start-Process "$env:LOCALAPPDATA/Pomodoro/pomodoro.exe"
+            Start-Sleep -Seconds 5
+          }
+          ./scripts/screenshot-windows.ps1 "$pwd/windows.png"
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.target.bundle == 'nsis' && !cancelled()
+        with: { name: windows-screenshot, path: windows.png, if-no-files-found: ignore }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-${{ matrix.target.bundle }}
+          path: |
+            ${{ env.BUNDLE_DIR }}/*.exe
+            ${{ env.BUNDLE_DIR }}/*.dmg
+            ${{ env.BUNDLE_DIR }}/*.deb
+          if-no-files-found: error
