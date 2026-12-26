@@ -100,7 +100,7 @@ npm run test:e2e        # needs Google Chrome; set CHROME_PATH if it is not foun
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-To release, set the same version in `package.json` and `src-tauri/Cargo.toml`, update `CHANGELOG.md`, and push a tag such as `v1.0.0`. GitHub Actions builds the installers and publishes them.
+To release, set the same version in `package.json` and `src-tauri/Cargo.toml`, update `CHANGELOG.md`, and push a tag such as `v1.0.0`, or create the release with that tag on GitHub. GitHub Actions then builds the installers and adds them to the release, which takes about 15 to 20 minutes. Until then the release has no `-setup.exe`.
 
 How the code is organised: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The app was built by an AI coding agent from [a brief](docs/BRIEF.md) and [a contract](docs/CONTRACT.md).
 

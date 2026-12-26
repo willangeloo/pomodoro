@@ -29,6 +29,8 @@ jobs:
 
   publish:
     needs: [ci, other-systems]
+    # Windows is enough: GitHub may have no macOS machine free, which counts as cancelled, not as failed.
+    if: ${{ !cancelled() && needs.ci.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -36,6 +38,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { pattern: 'installer-*', path: installers, merge-multiple: true }
-      - run: gh release create "$GITHUB_REF_NAME" installers/* --verify-tag --title "Pomodoro $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+      # The release already exists when the tag was made on GitHub's "New release" page; its text is kept.
+      - run: |
+          if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Pomodoro $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+          fi
+          gh release upload "$GITHUB_REF_NAME" installers/* --clobber
         env:
           GH_TOKEN: ${{ github.token }}
