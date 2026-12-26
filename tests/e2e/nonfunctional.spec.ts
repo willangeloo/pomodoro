@@ -1,32 +1,42 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
-  addTask,
+  addPreset,
   backup,
   button,
   chooseImport,
   completeFocus,
-  currentTask,
+  currentPreset,
+  dialog,
+  endAlert,
   goto,
   importData,
-  nameField,
+  loadPreset,
+  nav,
   open,
+  openWith,
+  PAGES,
+  preset,
+  presetItem,
+  presetName,
+  profile,
+  profileFields,
+  profileItems,
   record,
   runBlock,
-  s,
+  shortStartBox,
   stubAlerts,
-  task,
-  taskItem,
   timeLeft,
 } from './helpers';
 
-const data = backup({
-  tasks: [task('t1', 'Alpha', { estimate: 4 }), task('t2', 'Bravo', { done: true })],
-  activeTaskId: 't1',
+const content = {
+  profiles: [profile('deep', 'Deep', { focusMinutes: 50 })],
+  presets: [preset('a', 'Alpha'), preset('b', 'Bravo', { profileId: 'deep' })],
   history: [
-    record('r1', '2026-03-10T09:00:00', { taskId: 't1', taskName: 'Alpha' }),
+    record('r1', '2026-03-10T09:00:00', { taskId: 'a', taskName: 'Alpha' }),
     record('r2', '2026-03-11T09:00:00', { status: 'interrupted', actualMs: 60_000 }),
+    record('r3', '2026-03-11T09:30:00', { kind: 'shortStart', actualMs: 300_000, plannedMs: 300_000 }),
   ],
-});
+};
 
 test('N5 a full session makes no request outside the app', async ({ page, context, baseURL }) => {
   const urls: string[] = [];
@@ -34,13 +44,14 @@ test('N5 a full session makes no request outside the app', async ({ page, contex
   page.on('websocket', (socket) => urls.push(socket.url()));
   await stubAlerts(page);
   await open(page);
-  await importData(page, data);
-  await goto(page, 'tasks');
-  await addTask(page, 'See https://example.com/x.png');
+  await importData(page, backup(content));
+  await goto(page, 'Tasks');
+  await addPreset(page, 'See https://example.com/x.png');
+  await loadPreset(page, 'Alpha');
   await completeFocus(page);
-  await goto(page, 'history');
-  await goto(page, 'settings');
-  for (const label of [s.settings.exportCsv, s.settings.exportBackup]) {
+  await goto(page, 'History');
+  await goto(page, 'Settings');
+  for (const label of ['Export history (CSV)', 'Export backup (JSON)']) {
     const pending = page.waitForEvent('download');
     await button(page, label).click();
     await pending;
@@ -103,6 +114,8 @@ const lowContrast = (page: Page) =>
       if (!element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
       // Screen-reader-only text, and disabled controls (exempt in WCAG).
       if (box.width <= 1 || box.height <= 1 || element.closest(':disabled, [aria-disabled="true"]')) continue;
+      // The label of a disabled control is exempt too.
+      if (element.closest('label')?.querySelector(':disabled, [aria-disabled="true"]')) continue;
       checked++;
       const style = getComputedStyle(element);
       const size = parseFloat(style.fontSize);
@@ -117,22 +130,47 @@ const lowContrast = (page: Page) =>
     return failures;
   });
 
+async function checkContrast(page: Page, state: string): Promise<void> {
+  for (const name of PAGES) {
+    await goto(page, name);
+    expect(await lowContrast(page), `${name}, ${state}`).toEqual([]);
+  }
+  await goto(page, 'Timer');
+}
+
+async function checkDialog(page: Page, opener: Locator, name: string): Promise<void> {
+  await opener.click();
+  await expect(dialog(page)).toBeVisible();
+  expect(await lowContrast(page), name).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toBeHidden();
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   test(`N7 text contrast meets AA in the ${scheme} theme`, async ({ page }) => {
+    test.slow();
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-    await open(page);
-    await importData(page, backup({ ...JSON.parse(data), settings: { theme: scheme } }));
+    await openWith(page, { ...content, settings: { theme: scheme } });
     await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important }' });
-    const checkSections = async () => {
-      for (const section of ['tasks', 'history', 'settings'] as const) {
-        await goto(page, section);
-        expect(await lowContrast(page), section).toEqual([]);
-      }
-    };
-    await checkSections();
-    await runBlock(page);
-    await expect(page.getByTestId('block-type')).toHaveText(s.block.shortBreak);
-    await checkSections();
+    await checkContrast(page, 'idle');
+    await runBlock(page, '01:00');
+    await checkContrast(page, 'focus running');
+    await checkDialog(page, button(page, 'New run'), 'end block dialog');
+    await button(page, 'Quick break').click();
+    await checkContrast(page, 'quick break');
+    await button(page, 'Leap').click();
+    await page.clock.fastForward('24:00');
+    await expect(endAlert(page)).toBeVisible();
+    await checkContrast(page, 'break with alert');
+    await button(page, 'Compact window').click();
+    expect(await lowContrast(page), 'compact').toEqual([]);
+    await button(page, 'Full window').click();
+    await goto(page, 'Tasks');
+    await checkDialog(page, button(page, 'Edit Alpha'), 'edit preset dialog');
+    await checkDialog(page, button(page, 'Delete Alpha'), 'delete preset dialog');
+    await goto(page, 'Settings');
+    await checkDialog(page, button(page, 'Add profile'), 'add profile dialog');
+    await checkDialog(page, button(page, 'Delete Deep'), 'delete profile dialog');
   });
 }
 
@@ -150,22 +188,41 @@ for (const [width, height, deviceScaleFactor] of [
     test.use({ viewport: { width, height }, deviceScaleFactor });
 
     test(`N7 no horizontal scroll at ${width}px, scale ${deviceScaleFactor}`, async ({ page }) => {
+      test.slow();
       const long = 'm'.repeat(200);
-      await open(page);
-      await addTask(page, long, 20);
-      await button(page, s.tasks.activate(long)).click();
-      await expect(currentTask(page)).toContainText(long);
-      expect(await overflow(page), 'tasks').toBeLessThanOrEqual(0);
-      await expect(button(page, s.tasks.remove(long))).toBeInViewport();
-      await completeFocus(page);
-      await goto(page, 'history');
-      expect(await overflow(page), 'history').toBeLessThanOrEqual(0);
-      await goto(page, 'settings');
-      expect(await overflow(page), 'settings').toBeLessThanOrEqual(0);
-      await goto(page, 'tasks');
-      await button(page, s.tasks.remove(long)).click();
-      await expect(page.getByRole('dialog').getByRole('button', { name: s.tasks.deleteConfirm })).toBeInViewport();
-      expect(await overflow(page), 'dialog').toBeLessThanOrEqual(0);
+      const wide = 'W'.repeat(40);
+      await openWith(page, {
+        profiles: [profile('w', wide)],
+        activeProfileId: 'w',
+        presets: [preset('a', long, { blocks: 20, profileId: 'w' })],
+      });
+      const checkDialog = async (opener: Locator, confirm: string) => {
+        await opener.click();
+        await expect(dialog(page).getByRole('button', { name: confirm, exact: true })).toBeVisible();
+        await dialog(page).getByRole('button', { name: confirm, exact: true }).scrollIntoViewIfNeeded();
+        await expect(dialog(page).getByRole('button', { name: confirm, exact: true })).toBeInViewport();
+        expect(await overflow(page), `dialog ${confirm}`).toBeLessThanOrEqual(0);
+        await page.keyboard.press('Escape');
+        await expect(dialog(page)).toBeHidden();
+      };
+      await loadPreset(page, long);
+      await expect(currentPreset(page)).toHaveText(long);
+      expect(await overflow(page), 'timer').toBeLessThanOrEqual(0);
+      await runBlock(page, '01:00');
+      await checkDialog(button(page, 'New run'), 'End block');
+      await page.clock.fastForward('24:00');
+      for (const name of PAGES) {
+        await goto(page, name);
+        await expect(endAlert(page)).toBeVisible();
+        expect(await overflow(page), name).toBeLessThanOrEqual(0);
+      }
+      await goto(page, 'Tasks');
+      await checkDialog(button(page, `Edit ${long}`), 'Save');
+      await checkDialog(button(page, `Delete ${long}`), 'Delete preset');
+      await goto(page, 'Settings');
+      await checkDialog(button(page, 'Add profile'), 'Save');
+      await checkDialog(button(page, `Edit ${wide}`), 'Save');
+      await checkDialog(button(page, `Delete ${wide}`), 'Delete profile');
     });
   });
 }
@@ -183,96 +240,105 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
   expect(visible, 'focus is visible').toBe(true);
 }
 
-test('N7 a task can be added, used and deleted with the keyboard only', async ({ page }) => {
-  await open(page);
-  await tabTo(page, nameField(page));
-  await page.keyboard.type('Alpha task');
+async function press(page: Page, target: Locator): Promise<void> {
+  await tabTo(page, target);
   await page.keyboard.press('Enter');
-  await expect(taskItem(page, 'Alpha task')).toBeVisible();
+}
+const tabButton = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 
-  await tabTo(page, button(page, s.tasks.activate('Alpha task')));
-  await page.keyboard.press('Enter');
-  await expect(currentTask(page)).toHaveText(s.timer.workingOn('Alpha task'));
-
-  await tabTo(page, button(page, s.timer.start));
-  await page.keyboard.press('Enter');
-  await expect(button(page, s.timer.pause)).toBeVisible();
-
-  const dialog = page.getByRole('dialog');
-  await tabTo(page, button(page, s.tasks.remove('Alpha task')));
-  await page.keyboard.press('Enter');
-  await expect(dialog).toBeVisible();
+test('N7 the Timer page works with the keyboard only', async ({ page }) => {
+  await openWith(page, content);
+  await loadPreset(page, 'Alpha');
+  await press(page, shortStartBox(page));
+  await expect(shortStartBox(page)).toBeChecked();
+  const select = page.getByRole('combobox', { name: 'Profile' });
+  await tabTo(page, select);
+  await page.keyboard.press('ArrowDown');
+  await expect(select.locator('option:checked')).toHaveText('Deep');
+  await press(page, button(page, 'Start'));
+  await expect(button(page, 'Pause')).toBeVisible();
+  await press(page, button(page, 'Delay +3 min'));
+  await expect(timeLeft(page)).toHaveText('08:00');
+  await press(page, button(page, 'Leap'));
+  await press(page, button(page, 'Quick break'));
+  await expect(timeLeft(page)).toHaveText('03:00');
+  await press(page, button(page, 'Reset'));
+  await press(page, button(page, 'New run'));
+  await expect(dialog(page)).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(taskItem(page, 'Alpha task')).toBeVisible();
-
-  await tabTo(page, button(page, s.tasks.remove('Alpha task')));
-  await page.keyboard.press('Enter');
-  await tabTo(page, dialog.getByRole('button', { name: s.tasks.deleteConfirm }));
-  await page.keyboard.press('Enter');
-  await expect(taskItem(page, 'Alpha task')).toHaveCount(0);
-
-  const nav = page.getByRole('navigation', { name: s.nav.label });
-  await tabTo(page, nav.getByRole('button', { name: s.nav.settings }));
-  await page.keyboard.press('Enter');
-  await tabTo(page, page.getByRole('switch', { name: s.settings.muted }));
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('switch', { name: s.settings.muted })).toHaveAttribute('aria-checked', 'true');
+  await expect(dialog(page)).toBeHidden();
+  await press(page, button(page, 'New run'));
+  await press(page, dialog(page).getByRole('button', { name: 'End block' }));
+  await press(page, button(page, 'No preset'));
+  await expect(currentPreset(page)).toHaveText('No preset loaded');
+  await press(page, button(page, 'Compact window'));
+  await press(page, button(page, 'Full window'));
+  await expect(nav(page)).toBeVisible();
 });
 
-test('N7 editing, reordering, settings, history filter, import and compact work with the keyboard only', async ({ page }) => {
+test('N7 presets can be added, edited, moved, loaded and deleted with the keyboard only', async ({ page }) => {
   await open(page);
-  const press = async (target: Locator) => {
-    await tabTo(page, target);
-    await page.keyboard.press('Enter');
-  };
-  const nav = page.getByRole('navigation', { name: s.nav.label });
-  await tabTo(page, nameField(page));
+  await press(page, tabButton(page, 'Tasks'));
+  await tabTo(page, presetName(page));
   for (const name of ['Alpha', 'Bravo']) {
     await page.keyboard.type(name);
     await page.keyboard.press('Enter');
+    await expect(presetItem(page, name)).toBeVisible();
   }
-  await press(button(page, s.tasks.moveUp('Bravo')));
-  await expect(page.getByTestId('open-tasks').getByRole('listitem').first()).toContainText('Bravo');
-  await press(button(page, s.tasks.edit('Alpha')));
+  await press(page, button(page, 'Move Bravo up'));
+  await expect(page.getByTestId('presets').getByRole('listitem').first()).toContainText('Bravo');
+  await press(page, button(page, 'Edit Alpha'));
+  await tabTo(page, presetName(dialog(page)));
   await page.keyboard.press('End');
   await page.keyboard.type(' two');
   await page.keyboard.press('Enter');
-  await expect(taskItem(page, 'Alpha two')).toBeVisible();
-  await press(button(page, s.tasks.markDone('Alpha two')));
-  await press(page.locator('summary'));
-  await press(button(page, s.tasks.markNotDone('Alpha two')));
-  await expect(taskItem(page, 'Alpha two')).toBeVisible();
+  await expect(presetItem(page, 'Alpha two')).toBeVisible();
+  await press(page, button(page, 'Delete Bravo'));
+  await press(page, dialog(page).getByRole('button', { name: 'Delete preset' }));
+  await expect(presetItem(page, 'Bravo')).toHaveCount(0);
+  await press(page, button(page, 'Load Alpha two'));
+  await expect(currentPreset(page)).toHaveText('Alpha two');
+});
 
-  await press(nav.getByRole('button', { name: s.nav.settings }));
-  await tabTo(page, page.getByLabel(s.settings.focusMinutes));
-  await page.keyboard.press('ArrowUp');
+test('N7 profiles, settings, history filter and import work with the keyboard only', async ({ page }) => {
+  await openWith(page, content);
+  await press(page, tabButton(page, 'Settings'));
+  await press(page, button(page, 'Add profile'));
+  await tabTo(page, profileFields(page).name);
+  await page.keyboard.type('Keys');
   await page.keyboard.press('Enter');
-  await expect(timeLeft(page)).toHaveText('26:00');
-  await tabTo(page, page.getByRole('radio', { name: s.settings.themes.system }));
+  await expect(profileItems(page)).toHaveCount(3);
+  await press(page, button(page, 'Delete Keys'));
+  await press(page, dialog(page).getByRole('button', { name: 'Delete profile' }));
+  await expect(profileItems(page)).toHaveCount(2);
+  const delay = page.getByRole('combobox', { name: 'Delay', exact: true });
+  await tabTo(page, delay);
+  await page.keyboard.press('ArrowDown');
+  await expect(delay.locator('option:checked')).toHaveText('4 minutes');
+  await press(page, page.getByRole('switch', { name: 'Mute sound' }));
+  await expect(page.getByRole('switch', { name: 'Mute sound' })).toHaveAttribute('aria-checked', 'true');
+  await tabTo(page, page.getByRole('radio', { name: 'Follow system' }));
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   const picker = page.waitForEvent('filechooser');
-  await press(button(page, s.settings.importBackup));
+  await press(page, button(page, 'Import backup'));
   await picker;
 
-  await press(nav.getByRole('button', { name: s.nav.history }));
-  const filter = page.getByRole('combobox', { name: s.history.filter });
+  await press(page, tabButton(page, 'History'));
+  const filter = page.getByRole('combobox', { name: 'Show' });
   await tabTo(page, filter);
   await page.keyboard.press('ArrowDown');
-  await expect(filter).toHaveValue('none');
-  await press(button(page, s.timer.compact));
-  await press(button(page, s.timer.exitCompact));
-  await expect(nav).toBeVisible();
+  await expect(filter.locator('option:checked')).toHaveText('No preset');
 });
 
 test('N7 replacing data asks for confirmation and Escape refuses it', async ({ page }) => {
   await open(page);
-  await addTask(page, 'Keep me');
-  await chooseImport(page, data);
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await goto(page, 'Tasks');
+  await addPreset(page, 'Keep me');
+  await chooseImport(page, backup(content));
+  await expect(dialog(page)).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
-  await goto(page, 'tasks');
-  await expect(taskItem(page, 'Keep me')).toBeVisible();
+  await expect(dialog(page)).toBeHidden();
+  await goto(page, 'Tasks');
+  await expect(presetItem(page, 'Keep me')).toBeVisible();
 });

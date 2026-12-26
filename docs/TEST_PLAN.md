@@ -61,3 +61,22 @@ Every contract id and what proves it. Test names start with the contract id.
 | N10 | check: lockfiles committed, `scripts/check-licenses.mjs` |
 | N11 | check: files exist, README sections |
 | N12 | unit: scan of UI source finds no hard-coded text; all text in `src/i18n/en.ts` |
+
+## Contract 2.0 (v0.2.0)
+
+`P-F1-05`, `P-F1-07` and `P-F2-01` to `P-F2-04` are replaced; their tests are gone or were moved to the ids below.
+
+| Id | Proof |
+|---|---|
+| P-F8-01 to 05 | e2e: `pages.spec.ts`, `alerts.spec.ts`, `compact.spec.ts` |
+| P-F9-01 to 06 | unit: `profiles.test.ts` · e2e: `profiles.spec.ts` |
+| P-F10-01 to 08 | unit: `presets.test.ts` · e2e: `presets.spec.ts` |
+| P-F11-01 to 10 | unit: `runs.test.ts` · e2e: `runs.spec.ts` |
+| P-F12-01 to 07 | unit: `delay.test.ts` · e2e: `delay.spec.ts` |
+| P-F13-01 to 07 | unit: `quick-break.test.ts` · e2e: `quickbreak.spec.ts` |
+| P-F14-01 to 03 | unit: `leap.test.ts` · e2e: `leap.spec.ts` |
+| P-F15-01 to 03 | unit: `conversion.test.ts` · e2e: `conversion.spec.ts` · rust: `keep_copy` · check: `scripts/check-upgrade-windows.ps1` in CI |
+| P-F15-04 | unit: `export.test.ts` |
+| P-F15-05 | unit: version numbers agree · check: `release.yml` compares them with the tag; the release page is looked at after publishing |
+| P-F15-06 | check: `scripts/check-upgrade-windows.ps1` in CI (silent installer) · manual: the installer's question |
+

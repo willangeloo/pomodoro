@@ -1,18 +1,19 @@
 # Rules for the agent building Pomodoro
 
-This repository is built by one AI coding agent working **alone, with subagents** (evaluation run 1, arm "solo + subagents"). **The owner will not answer questions about the app.** Everything you need is in this repo.
+This repository is built by one AI coding agent working **alone, with subagents** (evaluation run 1, arm "solo + subagents"). During evaluation run 1 the owner answered no questions. **From v0.2.0 on, the owner answers questions about what to build** and approves the specification before any code is written.
 
 ## Read first
 
 1. `docs/BRIEF.md`: what to build and why, constraints, non-goals, decisions already made.
-2. `docs/CONTRACT.md`: the acceptance contract, written before any code. The work is judged against it.
+2. `docs/CONTRACT-2.md`: the acceptance contract now in force. It builds on `docs/CONTRACT.md`, the contract of run 1.
 3. `eval/README.md`: what to record while you work.
 
 Order of authority: CONTRACT > BRIEF > this file > your own judgment. If two disagree, follow the higher one and log it in `docs/DECISIONS.md`.
 
 ## Autonomy
 
-- **Never ask the owner a question and never wait for an answer.** When something is unclear, choose the simplest option that satisfies the contract, record it in `docs/DECISIONS.md` (what, options considered, why, how to change it later), and continue.
+- Ask the owner about what the app should do, before the specification is approved. While building, don't stop for details: choose the simplest option that satisfies the contract, record it in `docs/DECISIONS.md` (what, options considered, why, how to change it later), and continue.
+- Versions stay below 1.0 until the owner says otherwise.
 - Stop only for something that truly needs the owner: a payment, a credential, a legal agreement, or an action outside this repository. Write it under "Blocked" in `eval/RUN_LOG.md`, finish everything else, and say so in your final report.
 - Before any stopping point, update "Next step" in `eval/RUN_LOG.md`, commit and push, so that the message "continue" is enough to resume.
 

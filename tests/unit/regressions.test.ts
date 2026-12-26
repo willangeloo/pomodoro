@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FakeDevice, MINUTE } from './helpers';
+import { addPreset, FakeDevice, MINUTE } from './helpers';
 
 // Each of these guards a bug found in review.
 describe('regressions', () => {
@@ -24,7 +24,7 @@ describe('regressions', () => {
     const device = new FakeDevice();
     const app = await device.open();
     device.failSave = true;
-    app.addTask('Alpha', null);
+    addPreset(app, 4, 'Alpha');
     await app.whenSaved();
     expect(app.state.notice).toEqual({ type: 'saveFailed' });
     app.dismissNotice();
@@ -34,7 +34,7 @@ describe('regressions', () => {
     device.failSave = false;
     device.jump(app, 31_000);
     await app.whenSaved();
-    expect((await device.open()).state.data.tasks).toHaveLength(1);
+    expect((await device.open()).state.data.presets).toHaveLength(1);
   });
 
   it('P-F5-01 a dismissed save failure stays dismissed while a block runs', async () => {
@@ -43,7 +43,7 @@ describe('regressions', () => {
     app.start();
     await app.whenSaved();
     device.failSave = true;
-    app.addTask('Alpha', null);
+    addPreset(app, 4, 'Alpha');
     await app.whenSaved();
     app.dismissNotice();
     for (let i = 0; i < 5; i++) {
@@ -65,17 +65,15 @@ describe('regressions', () => {
     expect(app.readBackup(JSON.stringify(backup))).toEqual({ ok: false, error: 'invalidData' });
   });
 
-  it.each(['done', 'deleted', 'inactive'])('P-F2-03 a block that was already over counts for a task that is %s before the next tick', async (how) => {
+  it.each(['deleted', 'removed'])('P-F10-06 a block that was already over counts for a preset that is %s before the next tick', async (how) => {
     const device = new FakeDevice();
     const app = await device.open();
-    app.addTask('Alpha', null);
-    const { id } = app.state.data.tasks[0]!;
-    app.setActiveTask(id);
+    const id = addPreset(app, 4, 'Alpha');
+    app.loadPreset(id);
     app.start();
     device.time += 25 * MINUTE;
-    if (how === 'done') app.setTaskDone(id, true);
-    else if (how === 'deleted') app.deleteTask(id);
-    else app.setActiveTask(null);
-    expect(app.state.data.history).toMatchObject([{ taskId: id, status: 'completed' }]);
+    if (how === 'deleted') app.deletePreset(id);
+    else app.loadPreset(null);
+    expect(app.state.data.history).toMatchObject([{ taskId: id, taskName: 'Alpha', status: 'completed' }]);
   });
 });

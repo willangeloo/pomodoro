@@ -40,6 +40,24 @@ pub fn set_aside(dir: &Path) -> io::Result<PathBuf> {
     Ok(copy)
 }
 
+/// Copies the data file to `data.<label>.json` and returns the new path. Never overwrites.
+pub fn keep_copy(dir: &Path, label: &str) -> io::Result<PathBuf> {
+    if !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return Err(ErrorKind::InvalidInput.into());
+    }
+    let contents = fs::read(dir.join(DATA_FILE))?;
+    let copy = dir.join(format!("data.{label}.json"));
+    let mut file = File::create_new(&copy)?;
+    let written = file.write_all(&contents).and_then(|()| file.sync_all());
+    if let Err(error) = written {
+        // Half a copy would look like a good one.
+        drop(file);
+        let _ = fs::remove_file(&copy);
+        return Err(error);
+    }
+    Ok(copy)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -88,6 +106,26 @@ mod tests {
         let copy = set_aside(&dir.0).unwrap();
         assert_eq!(fs::read(copy).unwrap(), bad);
         assert_eq!(load(&dir.0).unwrap(), None);
+    }
+
+    #[test]
+    fn p_f15_02_a_copy_is_kept_and_the_data_file_stays() {
+        let dir = TempDir::new("keep-copy");
+        save(&dir.0, "Revisão 🍅").unwrap();
+        let copy = keep_copy(&dir.0, "v1-20261226-131022-123").unwrap();
+        assert!(copy.ends_with("data.v1-20261226-131022-123.json"));
+        save(&dir.0, "second").unwrap();
+        assert!(keep_copy(&dir.0, "v1-20261226-131022-123").is_err());
+        assert_eq!(fs::read_to_string(copy).unwrap(), "Revisão 🍅");
+        assert_eq!(load(&dir.0).unwrap().as_deref(), Some("second"));
+    }
+
+    #[test]
+    fn p_f15_02_copying_a_missing_file_or_with_an_odd_label_fails() {
+        let dir = TempDir::new("no-copy");
+        assert!(keep_copy(&dir.0, "v1").is_err());
+        save(&dir.0, "data").unwrap();
+        assert!(keep_copy(&dir.0, "../v1").is_err());
     }
 
     #[test]

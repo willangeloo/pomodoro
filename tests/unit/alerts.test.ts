@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { App } from '../../src/core/app';
 import { en } from '../../src/i18n/en';
-import { FakeDevice, MINUTE } from './helpers';
+import { MINUTE, open, standard } from './helpers';
 
-const open = async () => {
-  const device = new FakeDevice();
-  const app = await device.open();
-  return { device, app };
-};
 /** Lets a rejected or resolved notification settle. */
 const settle = async (app: App) => {
   await app.whenSaved();
@@ -21,7 +16,7 @@ const message = (ended: string, next: string, time: string) => ({
 describe('F3 alerts', () => {
   it('P-F3-01 every block type ending plays a sound and notifies with ended and next', async () => {
     const { device, app } = await open();
-    app.updateSettings({ longBreakInterval: 2 });
+    app.editProfile('standard', standard({ longBreakInterval: 2 }));
     for (const minutes of [25, 5, 25, 15]) device.runBlock(app, minutes);
     await settle(app);
     expect(device.sounds).toBe(4);
@@ -46,17 +41,28 @@ describe('F3 alerts', () => {
     expect(device.notifications).toHaveLength(1);
   });
 
-  it('P-F3-01 skip and reset are silent', async () => {
+  it('P-F3-01 leap and reset are silent', async () => {
     const { device, app } = await open();
     app.start();
     device.jump(app, MINUTE);
     app.reset();
     app.start();
-    app.skip();
+    app.leap();
     await settle(app);
     expect(device.sounds).toBe(0);
     expect(device.notifications).toEqual([]);
     expect(app.state.alert).toBeNull();
+  });
+
+  it('P-F3-01 a short start ends silently and full focus starts', async () => {
+    const { device, app } = await open();
+    app.setShortStart(true);
+    device.runBlock(app, 5);
+    await settle(app);
+    expect(device.sounds).toBe(0);
+    expect(device.notifications).toEqual([]);
+    expect(app.state.alert).toBeNull();
+    expect(app.state.data.timer).toMatchObject({ kind: 'focus', status: 'running' });
   });
 
   it('P-F3-03 mute stops the sound but not the notification', async () => {

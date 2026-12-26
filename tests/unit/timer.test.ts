@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { App } from '../../src/core/app';
 import { formatTime } from '../../src/core/timer';
 import { en } from '../../src/i18n/en';
-import { FakeDevice, MINUTE } from './helpers';
-
-const open = async () => {
-  const device = new FakeDevice();
-  const app = await device.open();
-  return { device, app };
-};
-const timer = (app: App) => app.state.data.timer;
-const history = (app: App) => app.state.data.history;
+import { FakeDevice, history, MINUTE, open, standard, timer } from './helpers';
 
 describe('F1 timer', () => {
   it('P-F1-01 a new install is an idle 25:00 focus block', async () => {
@@ -112,7 +103,7 @@ describe('F1 timer', () => {
 
   it('P-F1-04 follows another long-break interval', async () => {
     const { device, app } = await open();
-    app.updateSettings({ longBreakInterval: 2 });
+    app.editProfile('standard', standard({ longBreakInterval: 2 }));
     device.runBlock(app, 25);
     expect(timer(app).kind).toBe('shortBreak');
     device.runBlock(app, 5);
@@ -120,49 +111,14 @@ describe('F1 timer', () => {
     expect(timer(app).kind).toBe('longBreak');
   });
 
-  it('P-F1-04 a skipped focus block does not count towards the long break', async () => {
+  it('P-F1-04 a focus block left with Leap does not count towards the long break', async () => {
     const { device, app } = await open();
-    app.updateSettings({ longBreakInterval: 2 });
+    app.editProfile('standard', standard({ longBreakInterval: 2 }));
     device.runBlock(app, 25);
-    app.skip();
-    app.start();
+    app.leap();
     device.jump(app, MINUTE);
-    app.skip();
+    app.leap();
     expect(timer(app)).toMatchObject({ kind: 'shortBreak', completedInCycle: 1 });
-  });
-
-  it('P-F1-05 skip moves from each block type to the next, idle', async () => {
-    const { device, app } = await open();
-    app.start();
-    app.skip();
-    expect(timer(app)).toMatchObject({ kind: 'shortBreak', status: 'idle' });
-    app.skip();
-    expect(timer(app)).toMatchObject({ kind: 'focus', status: 'idle' });
-    app.updateSettings({ longBreakInterval: 2 });
-    for (const minutes of [25, 5, 25]) device.runBlock(app, minutes);
-    expect(timer(app).kind).toBe('longBreak');
-    app.skip();
-    expect(timer(app)).toMatchObject({ kind: 'focus', status: 'idle', completedInCycle: 0 });
-  });
-
-  it('P-F1-05 skip works on a paused block', async () => {
-    const { device, app } = await open();
-    app.start();
-    device.jump(app, MINUTE);
-    app.pause();
-    app.skip();
-    expect(timer(app)).toMatchObject({ kind: 'shortBreak', status: 'idle' });
-    expect(app.timeLeft).toBe('05:00');
-  });
-
-  it('P-F1-05 skipping a never-started block records nothing and alerts nothing', async () => {
-    const { device, app } = await open();
-    app.skip();
-    await app.whenSaved();
-    expect(history(app)).toEqual([]);
-    expect(device.sounds).toBe(0);
-    expect(device.notifications).toEqual([]);
-    expect(app.state.alert).toBeNull();
   });
 
   it.each(['running', 'paused'])('P-F1-06 reset while %s restores the full block, idle', async (status) => {
@@ -200,8 +156,8 @@ describe('F1 timer', () => {
     ['longBreakInterval', 2], ['longBreakInterval', 10],
   ] as const)('P-F1-07 accepts %s = %d', async (key, value) => {
     const { app } = await open();
-    expect(app.updateSettings({ [key]: value })).toBe(true);
-    expect(app.state.data.settings[key]).toBe(value);
+    expect(app.editProfile('standard', standard({ [key]: value }))).toBeNull();
+    expect(app.profile[key]).toBe(value);
   });
 
   it.each([
@@ -211,18 +167,18 @@ describe('F1 timer', () => {
     ['longBreakInterval', 1], ['longBreakInterval', 11], ['longBreakInterval', 3.5],
   ] as const)('P-F1-07 refuses %s = %d and keeps the old value', async (key, value) => {
     const { app } = await open();
-    const before = { ...app.state.data.settings };
-    expect(app.updateSettings({ [key]: value })).toBe(false);
-    expect(app.state.data.settings).toEqual(before);
+    const before = { ...app.profile };
+    expect(app.editProfile('standard', standard({ [key]: value }))).toBe(key);
+    expect(app.profile).toEqual(before);
   });
 
   it('P-F1-07 a new duration applies to an idle block, not to a started one', async () => {
     const { device, app } = await open();
-    app.updateSettings({ focusMinutes: 40 });
+    app.editProfile('standard', standard({ focusMinutes: 40 }));
     expect(app.timeLeft).toBe('40:00');
     app.start();
     device.jump(app, MINUTE);
-    app.updateSettings({ focusMinutes: 10 });
+    app.editProfile('standard', standard({ focusMinutes: 10 }));
     expect(app.timeLeft).toBe('39:00');
     app.reset();
     expect(app.timeLeft).toBe('10:00');
@@ -289,16 +245,5 @@ describe('F1 timer', () => {
     expect(timer(app)).toMatchObject({ kind: 'shortBreak', status: 'running' });
     device.jump(app, 5 * MINUTE);
     expect(timer(app)).toMatchObject({ kind: 'focus', status: 'running' });
-  });
-
-  it.each([
-    ['running', 'running'],
-    ['idle', 'idle'],
-  ])('P-F1-12 with auto-start, skipping a %s block leaves the next one %s', async (before, after) => {
-    const { app } = await open();
-    app.updateSettings({ autoStart: true });
-    if (before === 'running') app.start();
-    app.skip();
-    expect(timer(app)).toMatchObject({ kind: 'shortBreak', status: after });
   });
 });

@@ -6,6 +6,8 @@ export interface StoragePort {
   save(text: string): Promise<void>;
   /** Moves the unreadable data out of the way without deleting it; resolves to where the copy is. */
   setAside(): Promise<string>;
+  /** Copies the saved text, with `label` in the copy's name; never replaces an earlier copy. Resolves to where it is. */
+  keepCopy(label: string): Promise<string>;
 }
 
 export interface NotifierPort {

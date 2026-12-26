@@ -1,15 +1,17 @@
 /** Checks data that comes from a file. Returns a clean copy with only the known fields, or null. */
 
-import { type NumberSetting, isAllowed, LIMITS } from './settings';
-import { checkTask } from './tasks';
-import type { AppData, FocusRecord, Settings, Task, TimerState, UserData } from './types';
+import { checkPreset } from './presets';
+import { checkProfile, isAllowed, PROFILE_NUMBERS, STANDARD_ID } from './profiles';
+import { EXTRA_MINUTES } from './settings';
+import { MAX_BLOCK_MS } from './timer';
+import type { AppData, FocusRecord, Preset, Profile, Settings, TimerState, UserData } from './types';
 
 type Json = Record<string, unknown>;
 
 /** Thrown inside this file only. */
 class Invalid extends Error {}
 
-function check(condition: boolean): asserts condition {
+export function check(condition: boolean): asserts condition {
   if (!condition) throw new Invalid();
 }
 
@@ -17,81 +19,100 @@ export function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function object(value: unknown): Json {
+export function object(value: unknown): Json {
   check(isObject(value));
   return value;
 }
 
-function list<T>(value: unknown, item: (v: unknown) => T): T[] {
+export function list<T>(value: unknown, item: (v: unknown) => T): T[] {
   check(Array.isArray(value));
   return value.map(item);
 }
 
-function text(value: unknown): string {
+export function text(value: unknown): string {
   check(typeof value === 'string');
   return value;
 }
 
-function bool(value: unknown): boolean {
+export function bool(value: unknown): boolean {
   check(typeof value === 'boolean');
   return value;
 }
 
-function oneOf<const T extends string>(value: unknown, options: readonly T[]): T {
+export function oneOf<const T extends string>(value: unknown, options: readonly T[]): T {
   const found = options.find((o) => o === value);
   check(found !== undefined);
   return found;
 }
 
-function amount(value: unknown): number {
+export function amount(value: unknown): number {
   check(typeof value === 'number' && Number.isFinite(value) && value >= 0);
   return value;
 }
 
-function time(value: unknown): number {
+export function time(value: unknown): number {
   check(typeof value === 'number' && !Number.isNaN(new Date(value).getTime()));
   return value;
 }
 
-function nullable<T>(value: unknown, item: (v: unknown) => T): T | null {
+export function nullable<T>(value: unknown, item: (v: unknown) => T): T | null {
   return value === null ? null : item(value);
 }
 
-function uniqueIds(items: { id: string }[]): void {
+export function uniqueIds(items: { id: string }[]): void {
   check(new Set(items.map((i) => i.id)).size === items.length);
+}
+
+export function whole(value: unknown): number {
+  const n = amount(value);
+  check(Number.isInteger(n));
+  return n;
 }
 
 function settings(value: unknown): Settings {
   const s = object(value);
-  const number = (key: NumberSetting): number => {
-    const n = s[key];
-    check(typeof n === 'number' && key in LIMITS && isAllowed(key, n));
-    return n;
+  const extra = (minutes: unknown) => {
+    const found = EXTRA_MINUTES.find((m) => m === minutes);
+    check(found !== undefined);
+    return found;
   };
   return {
-    focusMinutes: number('focusMinutes'),
-    shortBreakMinutes: number('shortBreakMinutes'),
-    longBreakMinutes: number('longBreakMinutes'),
-    longBreakInterval: number('longBreakInterval'),
+    delayMinutes: extra(s.delayMinutes),
+    quickBreakMinutes: extra(s.quickBreakMinutes),
+    shortStart: bool(s.shortStart),
     autoStart: bool(s.autoStart),
     muted: bool(s.muted),
-    theme: oneOf(s.theme, ['system', 'light', 'dark']),
+    theme: oneOf(s.theme, THEMES),
   };
 }
 
-function task(value: unknown): Task {
-  const t = object(value);
-  const result = {
-    id: text(t.id),
-    name: text(t.name),
-    estimate: nullable(t.estimate, amount),
-    done: bool(t.done),
-  };
-  check(checkTask(result.name.trim(), result.estimate) === null);
+export const THEMES = ['system', 'light', 'dark'] as const;
+
+/** The four numbers of a profile. */
+export function profileNumbers(value: unknown): Omit<Profile, 'id' | 'name'> {
+  const p = object(value);
+  const [focusMinutes, shortBreakMinutes, longBreakMinutes, longBreakInterval] = PROFILE_NUMBERS.map((key) => {
+    const n = amount(p[key]);
+    check(isAllowed(key, n));
+    return n;
+  }) as [number, number, number, number];
+  return { focusMinutes, shortBreakMinutes, longBreakMinutes, longBreakInterval };
+}
+
+function profile(value: unknown): Profile {
+  const p = object(value);
+  return { id: text(p.id), name: text(p.name), ...profileNumbers(p) };
+}
+
+function preset(value: unknown): Preset {
+  const p = object(value);
+  const result = { id: text(p.id), name: text(p.name), blocks: amount(p.blocks), profileId: text(p.profileId) };
+  check(checkPreset(result.name.trim(), result.blocks) === null);
   return result;
 }
 
-function record(value: unknown): FocusRecord {
+/** A history entry, apart from its kind. */
+export function recordWithoutKind(value: unknown): Omit<FocusRecord, 'kind'> {
   const r = object(value);
   const result = {
     id: text(r.id),
@@ -104,44 +125,62 @@ function record(value: unknown): FocusRecord {
     status: oneOf(r.status, ['completed', 'interrupted']),
   };
   // The end may be before the start: the app itself records that when the system clock is moved back.
-  check(result.actualMs <= result.plannedMs && result.plannedMs <= LIMITS.focusMinutes.max * 60_000);
+  check(result.actualMs <= result.plannedMs && result.plannedMs <= MAX_BLOCK_MS);
   return result;
+}
+
+function record(value: unknown): FocusRecord {
+  return { ...recordWithoutKind(value), kind: oneOf(object(value).kind, ['focus', 'shortStart']) };
 }
 
 function userData(value: unknown): UserData {
   const d = object(value);
   const data = {
     settings: settings(d.settings),
-    tasks: list(d.tasks, task),
-    activeTaskId: nullable(d.activeTaskId, text),
+    profiles: list(d.profiles, profile),
+    activeProfileId: text(d.activeProfileId),
+    presets: list(d.presets, preset),
+    loadedPresetId: nullable(d.loadedPresetId, text),
     history: list(d.history, record),
   };
-  uniqueIds(data.tasks);
+  uniqueIds(data.profiles);
+  uniqueIds(data.presets);
   uniqueIds(data.history);
-  check(data.activeTaskId === null || data.tasks.some((t) => t.id === data.activeTaskId && !t.done));
+  data.profiles.forEach((p, i) => check(checkProfile(p, data.profiles.slice(0, i)) === null));
+  const known = (id: string) => data.profiles.some((p) => p.id === id);
+  check(known(STANDARD_ID) && known(data.activeProfileId) && data.presets.every((p) => known(p.profileId)));
+  check(data.loadedPresetId === null || data.presets.some((p) => p.id === data.loadedPresetId));
   return data;
 }
 
 function timer(value: unknown): TimerState {
   const t = object(value);
-  const result = {
-    kind: oneOf(t.kind, ['focus', 'shortBreak', 'longBreak']),
+  const result: TimerState = {
+    kind: oneOf(t.kind, ['focus', 'shortStart', 'shortBreak', 'longBreak', 'quickBreak']),
     status: oneOf(t.status, ['idle', 'running', 'paused']),
     plannedMs: amount(t.plannedMs),
+    addedMs: amount(t.addedMs),
     elapsedMs: amount(t.elapsedMs),
     resumedAt: nullable(t.resumedAt, time),
     startedAt: nullable(t.startedAt, time),
     lastSeenAt: nullable(t.lastSeenAt, time),
-    completedInCycle: amount(t.completedInCycle),
+    completedInCycle: whole(t.completedInCycle),
+    run: whole(t.run),
+    doneInRun: whole(t.doneInRun),
+    fresh: bool(t.fresh),
+    waitingFocus: nullable(t.waitingFocus, timer),
   };
   const started = result.status !== 'idle';
   check(started === (result.startedAt !== null) && started === (result.lastSeenAt !== null));
   check((result.status === 'running') === (result.resumedAt !== null));
-  check(Number.isInteger(result.completedInCycle));
+  check(result.plannedMs <= MAX_BLOCK_MS && result.addedMs <= result.plannedMs && result.run >= 1);
+  const { waitingFocus: waiting } = result;
+  check((result.kind === 'quickBreak') === (waiting !== null));
+  check(waiting === null || (waiting.kind === 'focus' && waiting.status === 'paused'));
   return result;
 }
 
-function orNull<T>(parse: () => T): T | null {
+export function orNull<T>(parse: () => T): T | null {
   try {
     return parse();
   } catch (error) {

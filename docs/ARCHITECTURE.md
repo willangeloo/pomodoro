@@ -1,7 +1,7 @@
 # Architecture
 
 ```
-src/core/       all app logic: timer, tasks, statistics, saving, backup. No browser, no desktop, no packages.
+src/core/       all app logic: timer, profiles, presets, statistics, saving, backup. No browser, no desktop, no packages.
 src/i18n/       every text the user sees
 src/ui/         Preact components; read the state, call methods of App
 src/platform/   the device: tauri.ts (desktop), web.ts (browser), sound, ticker
@@ -15,7 +15,9 @@ src-tauri/      Rust shell: window, data file, notifications, save dialog
 
 **Time.** The timer stores when it was started and how much had run before; the time left is always calculated from the clock (`src/core/timer.ts`). A tick only means "look at the clock", so late or missed ticks do no harm. Ticks come from a Web Worker, because browsers slow down timers in hidden pages.
 
-**Saving.** All data is one JSON document with a `version`. The shell writes it to a temporary file and renames it. While a block runs, the time is saved every 30 seconds, so that a block cut off by closing the app can be recorded as interrupted. Data read from any file goes through `src/core/validate.ts`.
+**Saving.** All data is one JSON document with a `version`. The shell writes it to a temporary file and renames it. While a block runs, the time is saved every 30 seconds, so that a block cut off by closing the app can be recorded as interrupted. Data read from any file goes through `src/core/validate.ts`; data of version 1.0.0 goes through `src/core/version1.ts`, which converts it, after a copy of the file was made.
+
+**Rules.** `src/core/timer.ts` is a set of pure functions: they take a block and the rules (profile, planned blocks, quick break length) and return the next block. `App` decides when to call them. During a quick break the stopped focus block is kept inside the timer (`waitingFocus`). To delay a block that has just ended, `App` remembers the block as it was, in memory only.
 
 **Boundaries.** The core reaches the device only through the interfaces in `src/core/ports.ts`:
 
@@ -38,7 +40,7 @@ Tauri builds the same project for Android, so the core, the UI and the Rust shel
 1. Install Android Studio and the Rust Android targets, then run `npm run tauri android init`.
 2. The Rust code is written to compile for mobile, but this has not been tried yet: `run()` is the mobile entry point, and the window handling (`src-tauri/src/window.rs`) and the single-instance plugin are desktop-only. `StoragePort` needs no change, because `app_data_dir` is the app's private folder there.
 3. Write `src/platform/android.ts`:
-   - **Notifications.** Android stops apps in the background, so a notification must be *scheduled* when a block starts and cancelled on pause, skip or reset. The Tauri notification plugin supports scheduling. This needs one addition to `NotifierPort` (`schedule(at, title, body)` and `cancel()`), called where `App` starts and stops the timer. Ask for the notification permission at the first start.
+   - **Notifications.** Android stops apps in the background, so a notification must be *scheduled* when a block starts and cancelled on pause, Leap or reset. The Tauri notification plugin supports scheduling. This needs one addition to `NotifierPort` (`schedule(at, title, body)` and `cancel()`), called where `App` starts and stops the timer. Ask for the notification permission at the first start.
    - **Window.** `setCompact` does nothing; hide the button.
    - **Files.** The save dialog returns a `content://` address there, so `save_text_file` must write through `tauri-plugin-fs`.
 4. When the app comes back to the front, `visibilitychange` already triggers a tick, which ends a block whose time has passed.

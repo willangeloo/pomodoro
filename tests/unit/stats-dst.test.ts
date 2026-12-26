@@ -17,6 +17,7 @@ const record = (month: number, day: number, h: number, min = 0): FocusRecord => 
     taskId: null,
     taskName: null,
     status: 'completed',
+    kind: 'focus',
   };
 };
 

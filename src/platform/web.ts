@@ -13,6 +13,13 @@ export const webPlatform: Platform = {
       localStorage.removeItem(KEY);
       return copy;
     },
+    keepCopy: async (label) => {
+      let time = Date.now();
+      while (localStorage.getItem(`${KEY}.${label}-${time}`) !== null) time++;
+      const copy = `${KEY}.${label}-${time}`;
+      localStorage.setItem(copy, localStorage.getItem(KEY) ?? '');
+      return copy;
+    },
   },
   notifier: {
     show: async (title, body) => {

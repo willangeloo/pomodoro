@@ -10,6 +10,7 @@ export const tauriPlatform: Platform = {
     load: () => invoke<string | null>('load_data'),
     save: (contents) => invoke('save_data', { contents }),
     setAside: () => invoke<string>('set_aside_data'),
+    keepCopy: (label) => invoke<string>('keep_copy', { label: `${label}-${stamp(new Date())}` }),
   },
   notifier: {
     show: (title, body) => invoke('notify', { title, body }),
@@ -30,3 +31,8 @@ export const tauriPlatform: Platform = {
     void invoke('show_window').catch(ignore);
   },
 };
+
+/** For file names, in UTC: 20261231-235959-123. */
+function stamp(date: Date): string {
+  return date.toISOString().replace(/[-:Z]/g, '').replace(/[T.]/g, '-');
+}
