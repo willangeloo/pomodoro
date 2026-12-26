@@ -152,5 +152,6 @@ See the sections above.
 | test-writer (e2e) | 133 tests; on the first run they found low contrast on the slim timer bar in the dark theme, sideways scrolling at 360 px and a block type that scrolled out of view | fixed |
 | reviewer | 1 must-fix (a delayed block saved as interrupted when the app closed soon after its normal end), 4 should-fix, 6 nits | all fixed, or recorded as decisions 35 and 36 |
 | qa-tester | 1 must-fix (end message cut off in the compact window), 2 should-fix, 4 nits, 13 README remarks | fixed, except: Space on the focused checkbox starts the timer, as P-F1-11 and decision 13 say (question for the owner) |
+| reviewer, second look at the fixes | no must-fix, no should-fix, 3 wording nits | fixed; these last wording changes were not checked again |
 
 Unrequested changes: the end message shows the new length when another profile is chosen (found by qa-tester).

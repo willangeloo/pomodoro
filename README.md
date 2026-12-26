@@ -60,7 +60,7 @@ These builds are made automatically but have not been tested by a person.
 - **Short start:** tick it before you begin. The run starts with a block as short as your short break, to warm up, and goes straight on into focus.
 - **Delay** adds 3 minutes to the block you are in. You can press it again; a block can last 3 hours at most. When the time is already up, use **Delay** in the message that says the block has finished. With automatic start, it works there for one minute.
 - **Quick break** stops a focus block for 3 minutes. Then click **Resume**, and the block goes on where it was.
-- **Leap** ends the block and starts the next one at once. **Reset** sets the block back to its full length and waits for **Start**.
+- **Leap** ends the block and starts the next one at once. **Reset** sets the block back to its full length and waits for **Start**. If you had added time and the normal length was already over, the block counts and the break is next.
 - **Run 1 · 2 / 4** means that 2 of the 4 focus blocks of the first run are done. After the last one, run 2 begins by itself. **New run** goes back to the beginning.
 - **Compact window** gives you a small timer that stays on top of other windows. **Full window** brings the rest back.
 
@@ -91,7 +91,7 @@ On Windows, paste the folder into the address bar of File Explorer to open it.
 
 If the data file is ever damaged, the app keeps it as `data.unreadable-….json` in the same folder, starts empty and tells you.
 
-When you update from version 1.0.0, the app keeps a copy of your old data as `data.v1-….json`, with the date and time in the name.
+When you update from version 1.0.0, the app keeps a copy of your old data as `data.v1-….json`, with the date and time (UTC) in the name.
 
 **Export history (CSV)** makes a file for Excel or another spreadsheet.
 

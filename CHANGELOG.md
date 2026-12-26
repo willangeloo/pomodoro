@@ -15,7 +15,7 @@ This is newer than 1.0.0, although the number is lower: the first version was re
 - The counter shows the run and its blocks, for example "Run 2 · 1 / 4". Opening the app begins a new run.
 - The timer, presets, history and settings each have their own page.
 
-**Your data is converted.** Tasks, done or not, become presets, and the history is kept. A copy of the old file stays in the data folder as `data.v1-….json`. If you go back to 1.0.0, it cannot read the new data and starts empty. To have your old data again, close the app and rename that copy to `data.json`.
+**Your data is converted.** Tasks, done or not, become presets, and the history is kept. A copy of the old file stays in the data folder as `data.v1-….json`. If you go back to 1.0.0, it cannot read the new data and starts empty. To have your old data again, close the app, move `data.json` out of the folder if there is one, and rename that copy to `data.json`.
 
 ## 1.0.0
 
