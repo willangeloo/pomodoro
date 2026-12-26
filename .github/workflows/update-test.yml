@@ -32,7 +32,10 @@ jobs:
           foreach ($key in 'ours', 'other') { node $env:SIGNER signer generate --ci -p test -w "$env:FILES/$key.key" | Out-Null }
           $updater = @{ pubkey = Get-Content -Raw "$env:FILES/ours.key.pub"; endpoints = @('http://127.0.0.1:8765/latest.json')
               dangerousInsecureTransportProtocol = $true }
-          @{ plugins = @{ updater = $updater } } | ConvertTo-Json -Depth 5 | Set-Content "$env:FILES/current.json"
+          # So that the test can press the buttons in the page.
+          $windows = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).app.windows
+          $windows[0] | Add-Member additionalBrowserArgs '--remote-debugging-port=9222'
+          @{ plugins = @{ updater = $updater }; app = @{ windows = @($windows) } } | ConvertTo-Json -Depth 5 | Set-Content "$env:FILES/current.json"
           @{ plugins = @{ updater = $updater }; version = '0.99.0' } | ConvertTo-Json -Depth 5 | Set-Content "$env:FILES/new.json"
           foreach ($name in 'current', 'new') {
             npm run tauri -- build --bundles nsis --config "$env:FILES/$name.json" -- --locked
@@ -42,13 +45,16 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          function Sign($Name, $Key, $Version) {
-            node $env:SIGNER signer sign -f "$env:FILES/$Key.key" -p test @Version "$env:FILES/new.exe" | Out-Null
-            Move-Item "$env:FILES/new.exe.sig" "$env:FILES/$Name.sig"
+          function Sign($Name, $Key, $Version, $File = 'new.exe') {
+            node $env:SIGNER signer sign -f "$env:FILES/$Key.key" -p test @Version "$env:FILES/$File" | Out-Null
+            Move-Item "$env:FILES/$File.sig" "$env:FILES/$Name.sig"
           }
           Sign 'new' 'ours' @('--app-version', '0.99.0')
           Sign 'other' 'other' @('--app-version', '0.99.0')
           Sign 'no-version' 'ours' @()
+          # Looks like a program to the app, but Windows cannot start it.
+          [IO.File]::WriteAllText("$env:FILES/no-program.exe", 'MZ' + 'x' * 5000)
+          Sign 'no-program' 'ours' @('--app-version', '0.99.0') 'no-program.exe'
           Sign 'old-version' 'ours' @('--app-version', '0.1.0')
           curl.exe -fsSL --retry 5 https://github.com/willangeloo/pomodoro/releases/download/v0.2.0/Pomodoro_0.2.0_x64-setup.exe -o "$env:FILES/old.exe"
       - name: Update through the app's own buttons

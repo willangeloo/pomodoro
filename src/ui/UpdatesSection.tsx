@@ -8,7 +8,7 @@ import { useEndBlock } from './useEndBlock';
 
 const t = strings.updates;
 
-/** Also in open_releases of src-tauri/src/lib.rs. */
+/** Also in open_releases of src-tauri/src/device.rs. */
 const RELEASES_URL = 'https://github.com/willangeloo/pomodoro/releases';
 
 export function UpdatesSection({ app, state }: { app: App; state: AppState }) {

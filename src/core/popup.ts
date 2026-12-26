@@ -154,6 +154,11 @@ export class SmallWindow {
     if (view === this.shown) {
       if (text !== this.lastContent) this.port.update(content);
     } else {
+      if (this.shown === 'mini') {
+        // Afterwards it comes back only if the pointer is still on the icon.
+        this.miniOpen = this.onIcon;
+        this.miniChangeAt = null;
+      }
       this.shown = view;
       // The pointer has to be reported again for the new view.
       this.onWindow = false;

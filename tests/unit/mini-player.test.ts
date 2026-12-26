@@ -108,6 +108,23 @@ describe('F17 F19 F14 one view at a time', () => {
     expect(device.popup.views).toEqual(['mini', 'balloon']);
   });
 
+  it.each([
+    ['balloon', 10_000],
+    ['timeUp', 90_000],
+  ])('P-F17-02 the mini-player does not come back after the %s when the pointer has left', async (view, ms) => {
+    const { device, app } = await openWindows();
+    app.start();
+    device.jump(app, 25 * MINUTE - ms - 90_000 * Number(view === 'balloon'));
+    showMini(device, app);
+    device.send(app, 'popupEnter', 'trayLeave');
+    device.pass(app, ms);
+    expect(device.popup.view).toBe(view);
+    // The page of the new view does not know that the pointer was on the old one, so it reports nothing.
+    if (view === 'timeUp') device.send(app, 'startNext');
+    device.pass(app, 20_000);
+    expect(device.popup.view).toBeNull();
+  });
+
   it('P-F19-01 "Time\'s up" replaces the balloon', async () => {
     const { device, app } = await openWindows();
     app.start();

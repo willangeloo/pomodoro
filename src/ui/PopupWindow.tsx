@@ -12,10 +12,13 @@ const SLIDE_MS = 200;
 export function PopupWindow({ link }: { link: PopupLink }) {
   const [content, setContent] = useState<PopupContent | null>(null);
   const [leaving, setLeaving] = useState(false);
+  /** The latest message, which may not be drawn yet. */
+  const latest = useRef<PopupContent | null>(null);
 
   useEffect(
     () =>
       link.listen((next) => {
+        latest.current = next;
         if (next) setContent(next);
         setLeaving(next === null);
       }),
@@ -29,6 +32,7 @@ export function PopupWindow({ link }: { link: PopupLink }) {
   useEffect(() => {
     if (!leaving) return;
     const gone = () => {
+      if (latest.current) return; // Something new came in the last moment.
       setContent(null);
       setLeaving(false);
       link.report('gone');

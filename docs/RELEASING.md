@@ -1,5 +1,7 @@
 # Releasing a version
 
+Before the first release with updates, make the update key once: see "Update key" at the end.
+
 1. Set the version in `package.json` and `src-tauri/Cargo.toml` (and their lock files) and add a part `## X.Y.Z` at the top of `CHANGELOG.md`: its text is what the app shows as "what is new". Merge to `main`.
 2. Create the release on GitHub with the tag `vX.Y.Z` on `main` and the title `Pomodoro vX.Y.Z (beta)`. Do not tick "pre-release": the app and the installation guide look at the latest release.
 3. After 15 to 25 minutes the installers are under **Assets**.
@@ -8,16 +10,20 @@
 
 Until step 5, "Check for updates" says "Could not check", because the latest release has no update information yet. The installer itself can be downloaded all the time.
 
-## If step 4 or 5 fails
+## If something fails
 
-The release has its installers, but no `latest.json`, so nobody gets a wrong update. Open the failed job; its last lines say what is wrong. Correct it, then choose **Re-run failed jobs**.
+Open the failed run under **Actions → Release**; the last lines of the failed job say what is wrong. An app never gets a wrong update: without `latest.json` it says "Could not check".
 
 | Message | What to do |
 |---|---|
-| `plugins.updater.pubkey … is empty` | Put the public key into `src-tauri/tauri.conf.json`, see below |
-| `The secret TAURI_SIGNING_PRIVATE_KEY is missing` | Add the secrets to the environment `release`, see below |
-| `signed with another key` | The public key in the app and the secret on GitHub do not belong together |
+| `plugins.updater.pubkey … is empty` | Nothing was built. Put the public key into `src-tauri/tauri.conf.json` on `main` (see "Update key"). Then delete the release **and** its tag, and create them again |
+| `The secret TAURI_SIGNING_PRIVATE_KEY is missing` | Add the secrets to the environment `release`, then **Re-run failed jobs** |
+| An error about the password or the key in the job `sign` | Correct the secrets, then **Re-run failed jobs** |
+| `signed with another key` | If the secret on GitHub is the wrong one: correct it, then open the job `sign` in the run and re-run that job (not only the failed one). If the public key in the app is the wrong one: correct it and release a new version |
 | `CHANGELOG.md has no part for version` | Add it, and release a new version |
+| Anything else, such as a lost connection | **Re-run failed jobs** |
+
+"Re-run all jobs" builds a new installer, so it needs your **Approve** again. Until then the app says "Could not check".
 
 ## Update key
 
@@ -25,10 +31,10 @@ The app installs only what was signed with the owner's private key. It is made o
 
 **Never put the private key or its password into the repository, an issue or a chat.** If it is lost, installed apps can no longer update themselves and everybody has to install by hand once.
 
-1. Install [Node.js](https://nodejs.org), open PowerShell and run this. It asks for a password: choose a new, long one.
+1. Install [Node.js](https://nodejs.org), then open a new PowerShell window and run this. It asks for a password twice: choose a new, long one. Nothing appears while you type it.
 
    ```bash
-   npx @tauri-apps/cli@2.13.1 signer generate -w "$HOME/pomodoro-update.key"
+   npx.cmd "@tauri-apps/cli@2.13.1" signer generate -w "$HOME/pomodoro-update.key"
    ```
 
 2. There are now two files in your user folder: `pomodoro-update.key` (private) and `pomodoro-update.key.pub` (public). Keep a copy of the private one and the password in a safe place, such as a password manager.

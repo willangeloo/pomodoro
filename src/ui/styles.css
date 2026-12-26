@@ -174,10 +174,11 @@ html.popup { background: transparent; overflow: hidden; }
 .popup-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .popup-actions button { flex: 1 0 auto; min-height: 2rem; padding: 0 0.6rem; }
 .popup .popup-actions .main-action { min-width: 0; }
-@keyframes slide { from { transform: translateY(calc(100% + 0.8rem)); } }
+@keyframes slide-in { from { transform: translateY(calc(100% + 0.8rem)); } }
+@keyframes slide-away { to { transform: translateY(calc(100% + 0.8rem)); } }
 @media (prefers-reduced-motion: no-preference) {
-  .popup:not([data-view='mini']) { animation: slide 200ms ease-out; }
-  .popup.leaving:not([data-view='mini']) { animation: slide 200ms ease-in reverse forwards; }
+  .popup:not([data-view='mini']) { animation: slide-in 200ms ease-out; }
+  .popup.leaving:not([data-view='mini']) { animation: slide-away 200ms ease-in forwards; }
 }
 
 /* Presets and profiles */

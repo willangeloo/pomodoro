@@ -98,9 +98,10 @@ fn pointer_on_icon(app: &AppHandle, rect: Rect) {
         while app.cursor_position().is_ok_and(inside) {
             std::thread::sleep(Duration::from_millis(50));
         }
+        // In this order, so that the next Enter comes after this Leave.
+        device::report(&app, "trayLeave");
         app.state::<IconPlace>()
             .watched
             .store(false, Ordering::SeqCst);
-        device::report(&app, "trayLeave");
     });
 }

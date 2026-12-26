@@ -14,7 +14,11 @@ mod volume;
 #[cfg(desktop)]
 mod window;
 
-use std::{path::PathBuf, time::Duration};
+use std::{
+    path::PathBuf,
+    sync::atomic::{AtomicBool, Ordering},
+    time::Duration,
+};
 
 use tauri::{AppHandle, Manager, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
@@ -22,6 +26,9 @@ use tauri_plugin_notification::NotificationExt;
 
 /// How long to wait for the page before showing the window anyway.
 const SHOW_FALLBACK: Duration = Duration::from_secs(3);
+
+/// True when the page has asked for the window.
+static SHOWN: AtomicBool = AtomicBool::new(false);
 
 fn text(error: impl std::fmt::Display) -> String {
     error.to_string()
@@ -101,6 +108,7 @@ fn set_title(window: WebviewWindow, title: String) -> Result<(), String> {
 /// Called when the page has drawn its first screen; until then the window is hidden.
 #[tauri::command]
 fn show_window(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    SHOWN.store(true, Ordering::SeqCst);
     window.show().map_err(text)?;
     device::report(&app, "windowChanged");
     Ok(())
@@ -185,7 +193,10 @@ pub fn run() {
             if let Some(window) = app.get_webview_window("main") {
                 std::thread::spawn(move || {
                     std::thread::sleep(SHOW_FALLBACK);
-                    let _ = window.show();
+                    // Later it would undo minimising to the tray.
+                    if !SHOWN.load(Ordering::SeqCst) {
+                        let _ = window.show();
+                    }
                 });
             }
             Ok(())

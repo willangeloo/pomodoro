@@ -1,7 +1,7 @@
 // P-F21 on real Windows: version 0.2.0 is replaced by a test build of this version, which then updates itself
 // through its own buttons. Everything that must be refused is tried first.
 // For a test computer: it REPLACES the app and its data. Used by CI, see .github/workflows/update-test.yml.
-//   node scripts/check-update-windows.mjs <folder with old.exe, current.exe, new.exe, *.sig and other.sig>
+//   node scripts/check-update-windows.mjs <folder with old.exe, current.exe, new.exe, no-program.exe and *.sig>
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -57,7 +57,7 @@ async function start(env = {}) {
   spawn(exe, [], {
     detached: true,
     stdio: 'ignore',
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222', ...env },
+    env: { ...process.env, ...env },
   }).unref();
   await until('Reaching the page of the app', 40, async () => {
     browser = await chromium.connectOverCDP('http://127.0.0.1:9222').catch(() => undefined);
@@ -138,17 +138,31 @@ for (const [what, wrong, text] of refusals) {
   console.log(`Refused: ${what} -> "${await app.status.locator('p').first().textContent()}"`);
 }
 
-// Windows does not start the installer: there is no folder for it.
+// Windows does not start the installer
+async function installerDoesNotStart(what) {
+  await app.button('Check for updates').click();
+  await app.button('Download').click();
+  await app.status.getByText(`Version ${NEW} is ready.`).waitFor();
+  await app.button('Restart and update').click();
+  const message = app.status.getByText('Windows did not start the installer.');
+  await until(`${what}: the message`, 30, async () => {
+    if (await message.isVisible()) return true;
+    // Windows may show a message of its own first.
+    powershell("(New-Object -ComObject WScript.Shell).SendKeys('{ESC}')");
+    return false;
+  });
+  const seen = powershell(
+    `. scripts/windows-app.ps1; $id = (Get-Process pomodoro).Id; "$([Win]::Find($id) -ne 0) $($null -ne [Win]::IconRect([Win]::TrayWindow($id)))"`,
+  );
+  assert(seen === 'True True', `${what}: window and tray icon on screen: ${seen}`);
+  console.log(`Installer not started, ${what}: the app stays, with window and tray icon, and says so`);
+}
+offer = { ...good, file: readFileSync(join(folder, 'no-program.exe')), signature: signature('no-program.sig') };
+await installerDoesNotStart('not a program');
 await stop();
 offer = good;
 app = await start({ TEMP: 'C:\\does-not-exist', TMP: 'C:\\does-not-exist' });
-await app.button('Check for updates').click();
-await app.button('Download').click();
-await app.status.getByText(`Version ${NEW} is ready.`).waitFor();
-await app.button('Restart and update').click();
-await app.status.getByText('Windows did not start the installer.').waitFor();
-assert(running(), 'The app closed although the installer did not start');
-console.log('Installer not started: the app stays open and says so');
+await installerDoesNotStart('no folder for it');
 await stop();
 
 // The update itself, with a block in progress

@@ -1,13 +1,19 @@
 //! Looks for a new version on GitHub, downloads and checks it, and starts its installer.
 
-use std::{sync::Mutex, time::Duration};
+use std::{
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex,
+    },
+    time::Duration,
+};
 
 use reqwest::{redirect::Policy, Url};
 use serde_json::{json, Value};
 use tauri::{async_runtime, ipc::Channel, AppHandle, Manager, State};
 use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
-use crate::{tray, volume};
+use crate::{tray, volume, window};
 
 /// For an answer, and between two pieces of a download.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -17,6 +23,8 @@ pub struct Updates {
     found: Mutex<Option<Update>>,
     installer: Mutex<Option<Vec<u8>>>,
     download: Mutex<Option<tokio::task::AbortHandle>>,
+    /// Changes with every download and every cancel: only the latest download counts.
+    number: AtomicU64,
 }
 
 fn locked<T>(value: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -51,6 +59,9 @@ pub async fn update_check(
     let updater = app
         .updater_builder()
         .timeout(PATIENCE)
+        // Without this, the plugin removes the windows and the tray icon before it knows whether
+        // Windows starts the installer.
+        .on_before_exit(|| ())
         .configure_client(move |client| {
             let origin = origin.clone();
             client
@@ -88,6 +99,8 @@ pub async fn update_download(
     let update = locked(&updates.found)
         .clone()
         .ok_or("nothing to download")?;
+    let number = updates.number.fetch_add(1, Ordering::SeqCst) + 1;
+    *locked(&updates.installer) = None;
     let task = async_runtime::spawn(async move {
         let (mut done, mut last) = (0, -1);
         let on_piece = |size: usize, total: Option<u64>| {
@@ -112,12 +125,16 @@ pub async fn update_download(
         | Error::SignedVersionMismatch { .. } => "unverified".into(),
         other => text(other),
     })?;
+    if updates.number.load(Ordering::SeqCst) != number {
+        return Err("cancelled".into());
+    }
     *locked(&updates.installer) = Some(bytes);
     Ok(())
 }
 
 #[tauri::command]
 pub fn update_cancel(updates: State<'_, Updates>) {
+    updates.number.fetch_add(1, Ordering::SeqCst);
     if let Some(download) = locked(&updates.download).take() {
         download.abort();
     }
@@ -135,6 +152,7 @@ pub async fn update_install(app: AppHandle) -> Result<(), String> {
         tray::set_visible(&app, false);
         let result = update.install(installer).map_err(text);
         tray::set_visible(&app, true);
+        window::bring_to_front(&app);
         result
     })
     .await

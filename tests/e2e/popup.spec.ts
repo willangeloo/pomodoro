@@ -130,6 +130,24 @@ test("P-F19-02 without something to start Time's up has no Start next", async ({
   await expect(button(page, 'Delay +3 min')).toHaveAttribute('aria-disabled', 'true');
 });
 
+/** Posts to the page and measures how far below its place the panel is on each of the next frames. */
+const slide = (page: Page, popup: PopupContent | null) =>
+  page.evaluate(async (popup) => {
+    const place = 6; // The margin around the panel.
+    const positions: number[] = [];
+    const observe = () => {
+      const panel = document.querySelector('[data-testid=popup]');
+      if (panel) positions.push(Math.round(panel.getBoundingClientRect().top) - place);
+    };
+    window.postMessage({ popup }, '*');
+    const end = performance.now() + 350;
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame);
+      observe();
+    }
+    return positions;
+  }, popup);
+
 /** Posts to the page and counts the animations running just after. */
 const animationsAfter = (page: Page, popup: PopupContent | null) =>
   page.evaluate(async (popup) => {
@@ -148,6 +166,36 @@ test('P-F18-03 the window slides up and down, and says when it is gone', async (
   expect(await animationsAfter(page, null)).toBeGreaterThan(0);
   await expect.poll(() => actions(page)).toEqual(['gone']);
   await expect(root(page)).toHaveCount(0);
+});
+
+test('P-F18-03 it moves step by step in both directions', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await load(page);
+  await page.waitForLoadState('networkidle');
+  const between = (positions: number[]) => positions.filter((p) => p > 5 && p < 195).length;
+  const up = await slide(page, content({ view: 'balloon' }));
+  expect(between(up)).toBeGreaterThan(1);
+  expect(up.at(-1)).toBe(0);
+  const down = await slide(page, null);
+  expect(between(down)).toBeGreaterThan(1);
+  expect(down[0]).toBeLessThan(100);
+});
+
+test('P-F19-01 a message that comes while the window goes away is always drawn', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await show(page, content());
+  for (let ms = 190; ms <= 216; ms += 2) {
+    await page.evaluate(
+      async ([next, ms]) => {
+        window.postMessage({ popup: null }, '*');
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        window.postMessage({ popup: next }, '*');
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      },
+      [timeUp(), ms] as const,
+    );
+    await expect(root(page), `after ${ms} ms`).toHaveAttribute('data-view', 'timeUp');
+  }
 });
 
 test('P-F18-06 with reduced motion it appears and disappears without sliding', async ({ page }) => {

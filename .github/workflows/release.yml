@@ -52,6 +52,8 @@ jobs:
             case "$GITHUB_REF_NAME" in v0.*) beta=' (beta)' ;; *) beta='' ;; esac
             gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "Pomodoro $GITHUB_REF_NAME$beta" --notes-file CHANGELOG.md
           fi
+          # When this is run again, the old information does not fit the new installer.
+          gh release delete-asset "$GITHUB_REF_NAME" latest.json --yes 2> /dev/null || true
           gh release upload "$GITHUB_REF_NAME" installers/* --clobber
         env:
           GH_TOKEN: ${{ github.token }}

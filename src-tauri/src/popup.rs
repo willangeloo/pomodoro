@@ -33,6 +33,8 @@ struct Link {
     /// Number of the latest message, and of the latest one that is drawn.
     sent: u64,
     drawn: u64,
+    /// Number of the latest `open`: an earlier one has nothing to show any more.
+    opened: u64,
     /// True from `open` until the window has slid away.
     wanted: bool,
 }
@@ -46,12 +48,13 @@ pub struct Popup {
 }
 
 impl Popup {
-    fn send(&self, content: Value) -> u64 {
+    fn send(&self, content: Value, opens: bool) -> u64 {
         let mut link = self.link.lock().unwrap_or_else(|e| e.into_inner());
         link.sent += 1;
         link.latest = json!({ "number": link.sent, "content": content });
-        if !content.is_null() {
+        if opens {
             link.wanted = true;
+            link.opened = link.sent;
         }
         if let Some(channel) = &link.channel {
             let _ = channel.send(link.latest.clone());
@@ -59,14 +62,16 @@ impl Popup {
         link.sent
     }
 
-    /// False when the page did not draw this message or a later one in time.
+    /// False when the page did not draw in time, although this message is still wanted.
     fn wait(&self, number: u64) -> bool {
         let link = self.link.lock().unwrap_or_else(|e| e.into_inner());
         let (link, _) = self
             .drawn
-            .wait_timeout_while(link, DRAW_LIMIT, |link| link.drawn < number)
+            .wait_timeout_while(link, DRAW_LIMIT, |link| {
+                link.wanted && link.opened == number && link.drawn < number
+            })
             .unwrap_or_else(|e| e.into_inner());
-        link.drawn >= number
+        link.drawn >= number || !link.wanted || link.opened != number
     }
 }
 
@@ -81,7 +86,8 @@ pub async fn popup_open(app: AppHandle, content: Value) -> Result<(), String> {
 fn open(app: &AppHandle, content: Value) -> Result<(), String> {
     let mini = content["view"] == "mini";
     let popup = app.state::<Popup>();
-    let number = popup.send(content);
+    let number = popup.send(content, true);
+    popup.drawn.notify_all();
     let window = window(app, &popup).map_err(|e| e.to_string())?;
     if !popup.wait(number) {
         // The page is stuck: the next one gets a new window.
@@ -89,7 +95,11 @@ fn open(app: &AppHandle, content: Value) -> Result<(), String> {
         let _ = window.destroy();
         return Err("the small window did not draw".into());
     }
-    if popup.link.lock().unwrap_or_else(|e| e.into_inner()).wanted {
+    let show_it = {
+        let link = popup.link.lock().unwrap_or_else(|e| e.into_inner());
+        link.wanted && link.opened == number
+    };
+    if show_it {
         show(app, &window, mini)?;
     }
     Ok(())
@@ -173,14 +183,15 @@ fn place(monitor: &Monitor, icon: Option<(f64, f64)>) -> (i32, i32, i32, i32) {
 
 #[tauri::command]
 pub fn popup_update(popup: State<'_, Popup>, content: Value) {
-    popup.send(content);
+    popup.send(content, false);
 }
 
 /// The page slides away first and then reports "gone".
 #[tauri::command]
 pub fn popup_close(popup: State<'_, Popup>) {
     popup.link.lock().unwrap_or_else(|e| e.into_inner()).wanted = false;
-    popup.send(Value::Null);
+    popup.send(Value::Null, false);
+    popup.drawn.notify_all();
 }
 
 // Called by the page of the small window

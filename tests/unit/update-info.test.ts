@@ -60,3 +60,12 @@ describe('P-F21-02 what is new comes from the changelog', () => {
     expect(notesOf(readFileSync('CHANGELOG.md', 'utf8'), version)).not.toBe('');
   });
 });
+
+test('P-F21-08 P-F21-10 the app looks only at the releases of the project and requires a signed version', () => {
+  const { updater } = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).plugins;
+  expect({ ...updater, pubkey: '' }).toEqual({
+    pubkey: '',
+    endpoints: ['https://github.com/willangeloo/pomodoro/releases/latest/download/latest.json'],
+    requireSignedVersion: true,
+  });
+});

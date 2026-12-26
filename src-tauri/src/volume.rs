@@ -65,7 +65,7 @@ pub mod system {
         collections::HashSet,
         fs,
         path::{Path, PathBuf},
-        sync::mpsc::{channel, Sender},
+        sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender},
         time::Duration,
     };
 
@@ -75,8 +75,8 @@ pub mod system {
         Win32::{
             Foundation::{CloseHandle, S_OK},
             Media::Audio::{
-                eRender, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator,
-                ISimpleAudioVolume, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
+                eRender, IAudioSessionControl, IAudioSessionControl2, IAudioSessionManager2,
+                IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
             },
             System::{
                 Com::{
@@ -107,22 +107,49 @@ pub mod system {
         let (sender, jobs) = channel();
         std::thread::spawn(move || {
             let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.ok();
-            for job in jobs {
-                // Without sound devices or rights there is nothing to lower: the sound still plays.
-                match job {
-                    Job::Lower => drop(lower_all(&file)),
-                    Job::Restore(done) => {
-                        let _ = restore_all(&file);
-                        if let Some(done) = done {
-                            let _ = done.send(());
-                        }
-                    }
-                }
-            }
+            work(&file, &jobs);
         });
         let _ = sender.send(Job::Restore(None));
         app.manage(Volumes(sender));
         Ok(())
+    }
+
+    /// Without sound devices or rights there is nothing to lower: the sound still plays.
+    fn work(file: &PathBuf, jobs: &Receiver<Job>) {
+        let mut lowered = false;
+        loop {
+            // Programs that start to play are lowered too; volumes that could not be put back, because
+            // their program was not playing, are tried again.
+            let wait = Duration::from_secs(if lowered { 2 } else { 30 });
+            let job = if lowered || file.exists() {
+                jobs.recv_timeout(wait)
+            } else {
+                jobs.recv().map_err(|_| RecvTimeoutError::Disconnected)
+            };
+            let mut done = None;
+            match job {
+                Ok(Job::Lower) => {
+                    if !lowered {
+                        let _ = restore_all(file);
+                    }
+                    lowered = true;
+                }
+                Ok(Job::Restore(sender)) => {
+                    lowered = false;
+                    done = sender;
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+            let _ = if lowered {
+                lower_all(file)
+            } else {
+                restore_all(file)
+            };
+            if let Some(done) = done {
+                let _ = done.send(());
+            }
+        }
     }
 
     #[tauri::command]
@@ -164,12 +191,15 @@ pub mod system {
         fs::write(file, serde_json::to_vec(entries)?)
     }
 
+    /// Lowers every program that has not been lowered yet.
     fn lower_all(file: &PathBuf) -> Result<()> {
-        restore_all(file)?;
         let sessions = sessions()?;
         let mut entries = read(file);
         let new = |s: &Session| s.volume > 0.0 && !entries.iter().any(|e| e.program == s.program);
         let targets: Vec<_> = sessions.iter().filter(|(s, _)| new(s)).collect();
+        if targets.is_empty() {
+            return Ok(());
+        }
         entries.extend(targets.iter().map(|(s, _)| lower(s)));
         if write(file, &entries).is_err() {
             return Ok(()); // Could not be put back after a crash.
@@ -186,10 +216,16 @@ pub mod system {
             return Ok(());
         }
         let (sessions, controls): (Vec<_>, Vec<_>) = sessions()?.into_iter().unzip();
-        let (volumes, missing) = put_back(&entries, &sessions);
-        for (volume, control) in volumes.into_iter().zip(controls) {
-            if let Some(volume) = volume {
-                let _ = unsafe { control.SetMasterVolume(volume, std::ptr::null()) };
+        let (volumes, mut missing) = put_back(&entries, &sessions);
+        for ((volume, control), session) in volumes.into_iter().zip(controls).zip(&sessions) {
+            let Some(volume) = volume else { continue };
+            if unsafe { control.SetMasterVolume(volume, std::ptr::null()) }.is_err() {
+                missing.extend(
+                    entries
+                        .iter()
+                        .find(|e| e.session == session.session)
+                        .cloned(),
+                );
             }
         }
         let _ = write(file, &missing);
@@ -204,26 +240,40 @@ pub mod system {
             let devices: IMMDeviceEnumerator =
                 CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
             let devices = devices.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
+            // A device or a program can disappear at any moment: the others still count.
             for i in 0..devices.GetCount()? {
-                let manager: IAudioSessionManager2 = devices.Item(i)?.Activate(CLSCTX_ALL, None)?;
-                let list = manager.GetSessionEnumerator()?;
-                for j in 0..list.GetCount()? {
-                    let control: IAudioSessionControl2 = list.GetSession(j)?.cast()?;
-                    let process = control.GetProcessId().unwrap_or(0);
-                    if control.IsSystemSoundsSession() == S_OK || own.contains(&process) {
-                        continue;
+                let list = devices
+                    .Item(i)
+                    .and_then(|device| device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None))
+                    .and_then(|manager| manager.GetSessionEnumerator());
+                let Ok(list) = list else { continue };
+                for j in 0..list.GetCount().unwrap_or(0) {
+                    if let Ok(Some(session)) = list.GetSession(j).and_then(|s| describe(&s, &own)) {
+                        found.push(session);
                     }
-                    let volume: ISimpleAudioVolume = control.cast()?;
-                    let session = Session {
-                        session: text(control.GetSessionInstanceIdentifier()?),
-                        program: text(control.GetSessionIdentifier()?),
-                        volume: volume.GetMasterVolume()?,
-                    };
-                    found.push((session, volume));
                 }
             }
         }
         Ok(found)
+    }
+
+    /// None for Pomodoro itself and for the sounds of Windows.
+    unsafe fn describe(
+        control: &IAudioSessionControl,
+        own: &HashSet<u32>,
+    ) -> Result<Option<(Session, ISimpleAudioVolume)>> {
+        let control: IAudioSessionControl2 = control.cast()?;
+        let process = control.GetProcessId().unwrap_or(0);
+        if control.IsSystemSoundsSession() == S_OK || own.contains(&process) {
+            return Ok(None);
+        }
+        let volume: ISimpleAudioVolume = control.cast()?;
+        let session = Session {
+            session: text(control.GetSessionInstanceIdentifier()?),
+            program: text(control.GetSessionIdentifier()?),
+            volume: volume.GetMasterVolume()?,
+        };
+        Ok(Some((session, volume)))
     }
 
     unsafe fn text(value: PWSTR) -> String {
