@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { blockType, button, goto, open, recorded, region, runBlock, s, stubAlerts } from './helpers';
+import { blockType, button, endAlert, goto, open, recorded, runBlock, stubAlerts, turnOn } from './helpers';
 
 /** Errors thrown or logged by the page. */
 function watchErrors(page: Page): string[] {
@@ -18,42 +18,40 @@ test('P-F3-01 a sound and a notification name the ended and the next block', asy
   await expect.poll(async () => (await recorded(page)).notifications.length).toBe(1);
   await expect.poll(async () => (await recorded(page)).sounds).toBeGreaterThan(0);
   const [first] = (await recorded(page)).notifications;
-  expect(first!.title).toBe(s.alert.title(s.block.focus));
-  expect(first!.body).toContain(s.block.shortBreak);
-  await expect(region(page).getByRole('alert')).toContainText(s.alert.title(s.block.focus));
-  await region(page).getByRole('button', { name: s.alert.dismiss }).click();
-  await expect(region(page).getByRole('alert')).toBeHidden();
+  expect(first!.title).toBe('Focus finished');
+  expect(first!.body).toContain('Short break');
+  await expect(endAlert(page)).toContainText('Focus finished');
+  await endAlert(page).getByRole('button', { name: 'Dismiss' }).click();
+  await expect(endAlert(page)).toHaveCount(0);
 
   await runBlock(page, '05:00');
   await expect.poll(async () => (await recorded(page)).notifications.length).toBe(2);
   const second = (await recorded(page)).notifications[1]!;
-  expect(second.title).toBe(s.alert.title(s.block.shortBreak));
-  expect(second.body).toContain(s.block.focus);
+  expect(second.title).toBe('Short break finished');
+  expect(second.body).toContain('Focus');
 });
 
-test('P-F3-01 skipping or resetting a block is silent', async ({ page }) => {
+test('P-F3-01 leaping or resetting a block is silent', async ({ page }) => {
   await stubAlerts(page);
   await open(page);
   await runBlock(page, '01:00');
-  await button(page, s.timer.reset).click();
+  await button(page, 'Reset').click();
   await runBlock(page, '01:00');
-  await button(page, s.timer.skip).click();
-  await expect(blockType(page)).toHaveText(s.block.shortBreak);
-  await expect(region(page).getByRole('alert')).toBeHidden();
+  await button(page, 'Leap').click();
+  await expect(blockType(page)).toHaveText('Short break');
+  await expect(endAlert(page)).toHaveCount(0);
   expect(await recorded(page)).toEqual({ notifications: [], sounds: 0 });
 });
 
 test('P-F3-03 mute stops the sound but not the notification', async ({ page }) => {
   await stubAlerts(page);
   await open(page);
-  await goto(page, 'settings');
-  const mute = page.getByRole('switch', { name: s.settings.muted });
-  await expect(mute).toHaveAttribute('aria-checked', 'false');
-  await mute.click();
-  await expect(mute).toHaveAttribute('aria-checked', 'true');
+  await goto(page, 'Settings');
+  await expect(page.getByRole('switch', { name: 'Mute sound' })).toHaveAttribute('aria-checked', 'false');
+  await turnOn(page, 'Mute sound');
   await runBlock(page);
   await expect.poll(async () => (await recorded(page)).notifications.length).toBe(1);
-  await expect(region(page).getByRole('alert')).toBeVisible();
+  await expect(endAlert(page)).toBeVisible();
   expect((await recorded(page)).sounds).toBe(0);
 });
 
@@ -62,12 +60,11 @@ test('P-F3-04 blocked notifications still give sound and an in-app alert, withou
   await stubAlerts(page, 'denied');
   await open(page);
   await runBlock(page);
-  const alert = region(page).getByRole('alert');
-  await expect(alert).toContainText(s.alert.title(s.block.focus));
-  await expect(alert).toContainText(s.block.shortBreak);
+  await expect(endAlert(page)).toContainText('Focus finished');
+  await expect(endAlert(page)).toContainText('Short break');
   await expect.poll(async () => (await recorded(page)).sounds).toBeGreaterThan(0);
   expect((await recorded(page)).notifications).toHaveLength(0);
   await runBlock(page, '05:00');
-  await expect(blockType(page)).toHaveText(s.block.focus);
+  await expect(blockType(page)).toHaveText('Focus');
   expect(errors).toEqual([]);
 });

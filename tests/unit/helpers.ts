@@ -12,6 +12,9 @@ export class FakeDevice {
   failLoad = false;
   failSave = false;
   failSetAside = false;
+  /** Copies made by keepCopy, oldest first. */
+  copies: { label: string; text: string }[] = [];
+  failKeepCopy = false;
   notifications: { title: string; body: string }[] = [];
   failNotify: false | 'reject' | 'throw' = false;
   sounds = 0;
@@ -37,6 +40,11 @@ export class FakeDevice {
         this.aside.push(this.stored ?? '');
         this.stored = null;
         return `copy-${this.aside.length}`;
+      },
+      keepCopy: async (label) => {
+        if (this.failKeepCopy) throw new Error('cannot copy');
+        this.copies.push({ label, text: this.stored ?? '' });
+        return `data.${label}-${this.copies.length}`;
       },
     },
     notifier: {
@@ -69,5 +77,55 @@ export class FakeDevice {
   runBlock(app: App, minutes: number): void {
     app.start();
     this.jump(app, minutes * MINUTE);
+  }
+}
+
+export const open = async () => {
+  const device = new FakeDevice();
+  const app = await device.open();
+  return { device, app };
+};
+
+export const timer = (app: App) => app.state.data.timer;
+export const history = (app: App) => app.state.data.history;
+
+/** What the run counter on screen is made of. */
+export const counter = (app: App) => `Run ${timer(app).run} · ${timer(app).doneInRun} / ${app.plannedBlocks}`;
+
+export const standard = (over: object = {}) => ({
+  name: 'Standard',
+  focusMinutes: 25,
+  shortBreakMinutes: 5,
+  longBreakMinutes: 15,
+  longBreakInterval: 4,
+  ...over,
+});
+
+export const profileFields = (over: object = {}) => ({
+  name: 'Long 50/10',
+  focusMinutes: 50,
+  shortBreakMinutes: 10,
+  longBreakMinutes: 30,
+  longBreakInterval: 3,
+  ...over,
+});
+
+export function addProfile(app: App, over: object = {}): string {
+  const error = app.addProfile(profileFields(over));
+  if (error !== null) throw new Error(`addProfile: ${error}`);
+  return app.state.data.profiles.at(-1)!.id;
+}
+
+export function addPreset(app: App, blocks = 4, name = 'Write', profileId = 'standard'): string {
+  const error = app.addPreset({ name, blocks, profileId });
+  if (error !== null) throw new Error(`addPreset: ${error}`);
+  return app.state.data.presets.at(-1)!.id;
+}
+
+/** Completes `count` focus blocks and the break after each, on the Standard profile. */
+export function cycles(device: FakeDevice, app: App, count: number): void {
+  for (let i = 0; i < count; i++) {
+    device.runBlock(app, 25);
+    device.runBlock(app, timer(app).kind === 'longBreak' ? 15 : 5);
   }
 }

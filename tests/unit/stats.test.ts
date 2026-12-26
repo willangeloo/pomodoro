@@ -2,13 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { App } from '../../src/core/app';
 import { historyList, last7Days, thisWeek, today } from '../../src/core/stats';
 import type { FocusRecord } from '../../src/core/types';
-import { FakeDevice, MINUTE } from './helpers';
+import { addPreset, MINUTE, open } from './helpers';
 
-const open = async () => {
-  const device = new FakeDevice();
-  const app = await device.open();
-  return { device, app };
-};
 const history = (app: App) => app.state.data.history;
 const at = (d: number, h = 9, min = 0) => new Date(2026, 2, d, h, min).getTime(); // March 2026
 const record = (startedAt: number, over: Partial<FocusRecord> = {}): FocusRecord => ({
@@ -20,6 +15,7 @@ const record = (startedAt: number, over: Partial<FocusRecord> = {}): FocusRecord
   taskId: null,
   taskName: null,
   status: 'completed',
+  kind: 'focus',
   ...over,
 });
 const interrupted = (startedAt: number) => record(startedAt, { status: 'interrupted', actualMs: 10 * MINUTE });
@@ -29,9 +25,8 @@ const zeros = (n: number) => Array.from({ length: n }, () => [0, 0]);
 describe('F4 history and stats', () => {
   it('P-F4-01 saves a completed block with all fields, pauses excluded', async () => {
     const { device, app } = await open();
-    app.addTask('write', null);
-    const taskId = app.state.data.tasks[0]!.id;
-    app.setActiveTask(taskId);
+    const taskId = addPreset(app, 4, 'write');
+    app.loadPreset(taskId);
     const startedAt = device.time;
     app.start();
     device.jump(app, 10 * MINUTE);
@@ -49,11 +44,12 @@ describe('F4 history and stats', () => {
         taskId,
         taskName: 'write',
         status: 'completed',
+        kind: 'focus',
       },
     ]);
   });
 
-  it('P-F4-01 saves an interrupted block without a task', async () => {
+  it('P-F4-01 saves an interrupted block without a preset', async () => {
     const { device, app } = await open();
     const startedAt = device.time;
     app.start();
@@ -75,14 +71,15 @@ describe('F4 history and stats', () => {
   it('P-F4-01 breaks are not saved as focus blocks', async () => {
     const { device, app } = await open();
     device.runBlock(app, 25);
-    device.runBlock(app, 5);
-    app.skip();
     app.start();
+    device.jump(app, MINUTE);
     app.reset();
+    app.start();
+    app.leap();
     expect(history(app)).toHaveLength(1);
   });
 
-  it.each(['reset', 'skip'] as const)('P-F4-02 %s before the end saves an interrupted block', async (action) => {
+  it.each(['reset', 'leap'] as const)('P-F4-02 %s before the end saves an interrupted block', async (action) => {
     const { device, app } = await open();
     app.start();
     device.jump(app, 24 * MINUTE + 59_000);
@@ -187,12 +184,12 @@ describe('F4 history and stats', () => {
     expect(starts(list)).toEqual([at(9), at(10), at(11)]);
   });
 
-  it('P-F4-07 filters by task and by no task', () => {
-    expect(starts(historyList(list, { type: 'task', id: 'a' }))).toEqual([at(9)]);
+  it('P-F4-07 filters by preset and by no preset', () => {
+    expect(starts(historyList(list, { type: 'preset', id: 'a' }))).toEqual([at(9)]);
     expect(starts(historyList(list, { type: 'none' }))).toEqual([at(10)]);
   });
 
-  it('P-F4-07 an unknown task gives an empty list', () => {
-    expect(historyList(list, { type: 'task', id: 'missing' })).toEqual([]);
+  it('P-F4-07 an unknown preset gives an empty list', () => {
+    expect(historyList(list, { type: 'preset', id: 'missing' })).toEqual([]);
   });
 });

@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { backup, button, goto, importData, MIN, open, record, runBlock, s, task } from './helpers';
+import { backup, button, goto, importData, MIN, open, preset, record, runBlock } from './helpers';
 
 // NOW is Wednesday 2026-03-11; the week began on Monday the 9th.
 const data = backup({
-  tasks: [task('t1', 'Alpha'), task('t2', 'Bravo')],
+  presets: [preset('t1', 'Alpha'), preset('t2', 'Bravo')],
   history: [
     record('before-week', '2026-03-08T10:00:00'),
     record('mon', '2026-03-09T09:00:00', { taskId: 't1', taskName: 'Alpha' }),
@@ -19,7 +19,7 @@ const rows = (page: Page) => page.getByTestId('history-list').getByRole('listite
 async function openHistory(page: Page, contents?: string): Promise<void> {
   await open(page);
   if (contents) await importData(page, contents);
-  await goto(page, 'history');
+  await goto(page, 'History');
 }
 
 test('P-F4-03 today shows completed blocks and focused minutes only', async ({ page }) => {
@@ -29,9 +29,11 @@ test('P-F4-03 today shows completed blocks and focused minutes only', async ({ p
   await runBlock(page);
   await expect(page.getByTestId('today-blocks')).toHaveText('1');
   await expect(page.getByTestId('today-minutes')).toHaveText('25');
-  await button(page, s.timer.skip).click(); // the break
-  await runBlock(page, '10:00');
-  await button(page, s.timer.reset).click(); // interrupted
+  await goto(page, 'Timer');
+  await button(page, 'Leap').click(); // leaves the break; the next focus block runs
+  await page.clock.fastForward('10:00');
+  await button(page, 'Reset').click(); // interrupted
+  await goto(page, 'History');
   await expect(rows(page)).toHaveCount(2);
   await expect(page.getByTestId('today-blocks')).toHaveText('1');
   await expect(page.getByTestId('today-minutes')).toHaveText('25');
@@ -39,8 +41,8 @@ test('P-F4-03 today shows completed blocks and focused minutes only', async ({ p
 
 test('P-F4-04 this week lists Monday to Sunday and a total', async ({ page }) => {
   await openHistory(page, data);
-  const table = page.getByRole('table', { name: s.history.week });
-  const bodyRows = table.getByRole('row').filter({ hasNot: page.getByRole('columnheader', { name: s.history.minutes }) });
+  const table = page.getByRole('table', { name: 'This week' });
+  const bodyRows = table.getByRole('row').filter({ hasNot: page.getByRole('columnheader', { name: 'Focused minutes' }) });
   await expect(bodyRows).toHaveCount(8);
   const expected = [
     ['1', '25'],
@@ -58,7 +60,7 @@ test('P-F4-04 this week lists Monday to Sunday and a total', async ({ page }) =>
     await expect(cells.nth(1)).toHaveText(blocks!);
     await expect(cells.nth(2)).toHaveText(minutes!);
   }
-  await expect(bodyRows.last()).toContainText(s.history.total);
+  await expect(bodyRows.last()).toContainText('Total');
 });
 
 test('P-F4-05 the chart has a bar for each of the last 7 days, zeros included', async ({ page }) => {
@@ -79,26 +81,26 @@ test('P-F4-05 an empty history still has 7 bars', async ({ page }) => {
   for (let index = 0; index < 7; index++) await expect(bars.nth(index)).toHaveAttribute('data-minutes', '0');
 });
 
-test('P-F4-07 lists the most recent first and filters by task', async ({ page }) => {
+test('P-F4-07 lists the most recent first and filters by preset', async ({ page }) => {
   await openHistory(page, data);
   await expect(rows(page)).toHaveCount(6);
-  await expect(rows(page).first()).toContainText(s.history.interrupted);
+  await expect(rows(page).first()).toContainText('Interrupted');
   await expect(rows(page).nth(2)).toContainText('Alpha');
   await expect(rows(page).nth(3)).toContainText('Bravo');
 
-  const filter = page.getByRole('combobox', { name: s.history.filter });
-  await filter.selectOption('task:t1');
+  const filter = page.getByRole('combobox', { name: 'Show' });
+  await filter.selectOption({ label: 'Alpha' });
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page)).toContainText(['Alpha', 'Alpha']);
-  await filter.selectOption('none');
+  await filter.selectOption({ label: 'No preset' });
   await expect(rows(page)).toHaveCount(3);
-  await expect(rows(page).first()).toContainText(s.history.noTask);
-  await filter.selectOption('all');
+  await expect(rows(page).first()).toContainText('No preset');
+  await filter.selectOption({ label: 'All focus blocks' });
   await expect(rows(page)).toHaveCount(6);
 });
 
 test('P-F4-07 an empty history says so', async ({ page }) => {
   await openHistory(page);
-  await expect(page.getByText(s.history.empty)).toBeVisible();
+  await expect(page.getByText('No focus blocks here yet.')).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
 });
