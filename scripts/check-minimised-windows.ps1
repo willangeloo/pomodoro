@@ -8,6 +8,7 @@ if (-not $env:CI) { throw 'This replaces the data of Pomodoro, so it only runs i
 . "$PSScriptRoot/windows-app.ps1"
 
 $file = "$env:APPDATA\app.pomodoro.desktop\data.json"
+# In the format of version 1.0.0, which the app converts.
 $data = @{
     version = 1; tasks = @(); activeTaskId = $null; history = @()
     settings = @{ focusMinutes = $Minutes; shortBreakMinutes = 5; longBreakMinutes = 15; longBreakInterval = 4

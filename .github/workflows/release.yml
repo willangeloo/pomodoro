@@ -41,7 +41,10 @@ jobs:
       # The release already exists when the tag was made on GitHub's "New release" page; its text is kept.
       - run: |
           if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Pomodoro $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+            # Versions below 1.0 are betas by name only: the installation guide links to the latest release,
+            # and GitHub leaves out releases that are marked as pre-release.
+            case "$GITHUB_REF_NAME" in v0.*) beta=' (beta)' ;; *) beta='' ;; esac
+            gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "Pomodoro $GITHUB_REF_NAME$beta" --notes-file CHANGELOG.md
           fi
           gh release upload "$GITHUB_REF_NAME" installers/* --clobber
         env:

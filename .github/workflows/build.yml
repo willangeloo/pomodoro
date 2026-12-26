@@ -33,6 +33,24 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: src-tauri }
       - run: npm ci
+
+      # For the upgrade check. A commit, not the tag, so that it still works if the tag is removed.
+      - uses: actions/checkout@v7
+        if: matrix.target.bundle == 'nsis'
+        with: { ref: 01e46d8de768caf239823ed9c7be7412b9c6ccc0, path: version-1 }
+      - name: Build version 1.0.0
+        if: matrix.target.bundle == 'nsis'
+        shell: pwsh
+        working-directory: version-1
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm ci
+          npm run tauri -- build --bundles nsis -- --locked
+          Move-Item "$env:CARGO_TARGET_DIR/release/bundle/nsis/*-setup.exe" "$env:RUNNER_TEMP/old-setup.exe"
+
       - run: npm run tauri -- build --bundles ${{ matrix.target.bundle }} -- --locked
 
       - name: Installer is at most 20 MB
@@ -43,6 +61,12 @@ jobs:
           $mb = [math]::Round($file.Length / 1MB, 2)
           "Installer: $($file.Name), $mb MB (limit 20 MB)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
           if ($file.Length -gt 20MB) { exit 1 }
+
+      - name: Install over version 1.0.0 and keep the data
+        if: matrix.target.bundle == 'nsis'
+        shell: pwsh
+        timeout-minutes: 5
+        run: ./scripts/check-upgrade-windows.ps1 "$env:RUNNER_TEMP/old-setup.exe" (Get-Item "$env:BUNDLE_DIR/*-setup.exe") | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
 
       - name: Install for the current user, then check the real app
         if: matrix.target.bundle == 'nsis'
