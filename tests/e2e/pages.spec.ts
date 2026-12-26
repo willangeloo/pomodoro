@@ -41,7 +41,7 @@ test('P-F8-02 the Timer page shows the timer, its choices and its buttons', asyn
   for (const name of ['Start', 'Delay +3 min', 'Quick break', 'Leap', 'Reset', 'New run', 'Compact window']) {
     await expect(button(page, name)).toBeVisible();
   }
-  await expect(button(page, 'No preset')).toHaveCount(0);
+  await expect(button(page, 'No preset')).toHaveAttribute('aria-disabled', 'true');
   await expect(button(page, 'Skip')).toHaveCount(0);
   // The checkbox is next to Start.
   const box = (await shortStartBox(page).boundingBox())!;

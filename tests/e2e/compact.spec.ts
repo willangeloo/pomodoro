@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  alertDelay,
   blockType,
   button,
   currentPreset,
@@ -64,4 +65,36 @@ test('P-F7-01 P-F8-04 the end-of-block alert does not cover the time or block ty
     const box = (await part.boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual(top);
   }
+});
+
+test('P-F8-04 N7 the whole alert fits in the compact window after every kind of block', async ({ page }) => {
+  await openWith(page, { presets: [preset('w', 'w'.repeat(200))] });
+  await loadPreset(page, 'w'.repeat(200));
+  const fits = async (ended: string) => {
+    await expect(endAlert(page)).toContainText(`${ended} finished`);
+    const [wide, high] = await page.evaluate(() => {
+      const { scrollWidth, scrollHeight } = document.documentElement;
+      return [scrollWidth - innerWidth, scrollHeight - innerHeight];
+    });
+    expect([wide, high], ended).toEqual([0, 0]);
+    for (const part of [alertDelay(page), button(page, 'Dismiss'), button(page, 'Full window'), timeLeft(page)]) {
+      await expect(part).toBeInViewport({ ratio: 1 });
+    }
+  };
+  const compact = async () => {
+    await button(page, 'Compact window').click();
+    await page.setViewportSize({ width: 340, height: 240 });
+  };
+
+  await compact();
+  await runBlock(page);
+  await fits('Focus');
+  await runBlock(page, '05:00');
+  await fits('Short break');
+  await button(page, 'Full window').click();
+  await runBlock(page, '01:00');
+  await button(page, 'Quick break').click();
+  await compact();
+  await page.clock.fastForward('03:00');
+  await fits('Quick break');
 });

@@ -279,6 +279,22 @@ describe('F12 ending a block after its original length', () => {
     expect(history(await device.open())).toMatchObject([record]);
   });
 
+  it('P-F12-06 closing the app just after the original length saves it as completed, wherever it was paused', async () => {
+    for (let pauseAt = 1; pauseAt < 30; pauseAt++) {
+      const { device, app } = await running(0);
+      app.delay();
+      const pass = (seconds: number) => {
+        for (let i = 0; i < seconds; i++) device.jump(app, 1000);
+      };
+      pass(pauseAt);
+      app.pause();
+      app.start();
+      pass(25 * 60 - pauseAt + 2);
+      await app.whenSaved();
+      expect(history(await device.open()), `paused after ${pauseAt} s`).toMatchObject([{ status: 'completed' }]);
+    }
+  });
+
   it.each(['leap', 'reset', 'newRun', 'close'] as const)(
     'P-F12-06 also while waiting behind a quick break: %s',
     async (how) => {

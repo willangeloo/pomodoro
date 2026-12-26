@@ -161,14 +161,14 @@ test('P-F10-04 removing the preset while a focus block waits behind a quick brea
 
 test('P-F10-05 No preset removes the preset on a fresh start', async ({ page }) => {
   await openWith(page, two);
-  await expect(button(page, 'No preset')).toHaveCount(0);
+  await expect(button(page, 'No preset')).toHaveAttribute('aria-disabled', 'true');
   await loadPreset(page, 'Bravo');
   await completeFocus(page);
   await button(page, 'No preset').click();
   await expect(dialog(page)).toBeHidden();
   await expect(currentPreset(page)).toHaveText('No preset loaded');
   await expect(runCount(page)).toHaveText(run(1, 0, 4));
-  await expect(button(page, 'No preset')).toHaveCount(0);
+  await expect(button(page, 'No preset')).toHaveAttribute('aria-disabled', 'true');
 });
 
 test('P-F10-06 deleting the loaded preset leaves the timer running; history keeps its name', async ({ page }) => {

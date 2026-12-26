@@ -1,5 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
-import { blockType, button, endAlert, goto, open, recorded, runBlock, stubAlerts, turnOn } from './helpers';
+import {
+  blockType,
+  button,
+  endAlert,
+  goto,
+  open,
+  openWith,
+  profile,
+  profileSelect,
+  recorded,
+  runBlock,
+  stubAlerts,
+  turnOn,
+} from './helpers';
 
 /** Errors thrown or logged by the page. */
 function watchErrors(page: Page): string[] {
@@ -67,4 +80,12 @@ test('P-F3-04 blocked notifications still give sound and an in-app alert, withou
   await runBlock(page, '05:00');
   await expect(blockType(page)).toHaveText('Focus');
   expect(errors).toEqual([]);
+});
+
+test('P-F8-04 P-F9-05 the alert shows the new length when another profile is chosen', async ({ page }) => {
+  await openWith(page, { profiles: [profile('deep', 'Deep', { shortBreakMinutes: 10 })] });
+  await runBlock(page);
+  await expect(endAlert(page)).toContainText('Next: Short break (05:00)');
+  await profileSelect(page).selectOption({ label: 'Deep' });
+  await expect(endAlert(page)).toContainText('Next: Short break (10:00)');
 });

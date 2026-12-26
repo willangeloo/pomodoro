@@ -154,6 +154,18 @@ describe('F11 planned blocks lowered to the blocks done or below', () => {
     expect(counter(app)).toBe('Run 2 · 0 / 3');
   });
 
+  it('P-F11-10 Reset of a started focus block at 3 / 3 gives Run 2 at once', async () => {
+    const { device, app, id } = await fiveDone();
+    app.start();
+    device.jump(app, MINUTE);
+    edit(app, id, 3);
+    app.reset();
+    expect(timer(app)).toMatchObject({ kind: 'focus', status: 'idle' });
+    expect(counter(app)).toBe('Run 2 · 0 / 3');
+    device.runBlock(app, 25);
+    expect(counter(app)).toBe('Run 2 · 1 / 3');
+  });
+
   it('P-F11-10 in a break it shows 3 / 3 until the next focus block', async () => {
     const { device, app, id } = await fiveDone();
     device.runBlock(app, 25);
