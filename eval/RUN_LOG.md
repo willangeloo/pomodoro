@@ -143,3 +143,14 @@ See the sections above.
 | 2026-12-25 | The v1.0.0 release had no installer. The release had been created on GitHub's page, which the workflow did not expect, and publishing was skipped because no macOS machine was free | Published after the owner deleted the empty release and the failed jobs were run again. Workflow and README fixed in the second pull request, at the owner's request (N1) |
 | 2026-12-26 | The owner reported that Windows 11 Smart App Control blocks the unsigned app on one of two laptops, with no way to continue. It works on the other | Known limit: signing is a non-goal in the brief. Explained in the README, at the owner's request (N11) |
 | 2026-12-26 | The owner deleted the v1.0.0 release and wants versions below 1.0 until further notice. New features approved in `docs/superpowers/specs/` | v0.2.0 built under contract 2.0. This log stays the record of run 1 |
+
+### Version 0.2.0: independent checks
+
+| Agent | Result | Outcome |
+|---|---|---|
+| test-writer (unit) | 328 tests; found that two copies of old data in the same millisecond could overwrite each other, and that Delay stayed on offer after the preset was deleted | fixed |
+| test-writer (e2e) | 133 tests; on the first run they found low contrast on the slim timer bar in the dark theme, sideways scrolling at 360 px and a block type that scrolled out of view | fixed |
+| reviewer | 1 must-fix (a delayed block saved as interrupted when the app closed soon after its normal end), 4 should-fix, 6 nits | all fixed, or recorded as decisions 35 and 36 |
+| qa-tester | 1 must-fix (end message cut off in the compact window), 2 should-fix, 4 nits, 13 README remarks | fixed, except: Space on the focused checkbox starts the timer, as P-F1-11 and decision 13 say (question for the owner) |
+
+Unrequested changes: the end message shows the new length when another profile is chosen (found by qa-tester).
