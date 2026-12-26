@@ -79,6 +79,8 @@ These builds are made automatically but have not been tested by a person.
 
 **Next to the clock (Windows):**
 
+<img src="docs/screenshots/small-window.png" width="340" alt="The small window with the time left and the buttons Pause, Delay, Quick break and Leap">
+
 - **Minimise** hides Pomodoro behind its icon next to the clock, and the timer goes on. Click the icon to open the window again. **X** closes the app.
 - Windows often puts new icons behind the **^** arrow. Drag the Pomodoro icon from there to the taskbar to see it all the time.
 - **Point at the icon** to see the time left and to pause, delay, take a quick break or leap. A right click shows a menu.
