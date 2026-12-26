@@ -2,7 +2,11 @@
 
 use std::sync::Mutex;
 
-use tauri::{AppHandle, LogicalSize, Manager, PhysicalSize, State, WebviewWindow};
+use tauri::{
+    AppHandle, LogicalSize, Manager, PhysicalSize, State, WebviewWindow, Window, WindowEvent,
+};
+
+use crate::device;
 
 const COMPACT: LogicalSize<f64> = LogicalSize::new(340.0, 240.0);
 // Keep in step with minWidth and minHeight in tauri.conf.json.
@@ -39,6 +43,34 @@ fn resize(window: &WebviewWindow, normal: &NormalSize, compact: bool) -> tauri::
         }
     }
     window.set_always_on_top(compact)
+}
+
+pub fn on_event(window: &Window, event: &WindowEvent) {
+    if window.label() != "main" {
+        return;
+    }
+    let app = window.app_handle();
+    match event {
+        WindowEvent::Destroyed => app.exit(0), // The small window alone must not keep the app alive.
+        WindowEvent::Resized(_) => {
+            #[cfg(windows)]
+            if window.is_minimized().unwrap_or(false) && crate::tray::exists(app) {
+                hide_to_tray(window.clone());
+            }
+            device::report(app, "windowChanged");
+        }
+        _ => {}
+    }
+}
+
+/// On a thread of its own, because Windows is still busy with minimising.
+#[cfg(windows)]
+fn hide_to_tray(window: Window) {
+    std::thread::spawn(move || {
+        if window.is_minimized().unwrap_or(false) && window.hide().is_ok() {
+            device::report(window.app_handle(), "hiddenToTray");
+        }
+    });
 }
 
 pub fn bring_to_front(app: &AppHandle) {

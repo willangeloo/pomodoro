@@ -3,16 +3,18 @@ import type { App, Notice } from '../core/app';
 import type { FilePort } from '../core/ports';
 import { strings } from '../i18n';
 import { HistorySection } from './HistorySection';
-import { useAppState, useSpaceKey } from './hooks';
+import { useAppState, useSpaceKey, useTouch } from './hooks';
 import { PresetsSection } from './PresetsSection';
 import { SettingsSection } from './SettingsSection';
 import { TimerPanel } from './TimerPanel';
+import { UpdateLine } from './UpdatesSection';
 
 const PAGES = ['timer', 'tasks', 'history', 'settings'] as const;
 
 export function AppView({ app, files }: { app: App; files: FilePort }) {
   const state = useAppState(app);
   const [page, setPage] = useState<(typeof PAGES)[number]>('timer');
+  useTouch(app);
   useSpaceKey(app);
 
   document.documentElement.dataset.theme = state.data.settings.theme;
@@ -36,6 +38,7 @@ export function AppView({ app, files }: { app: App; files: FilePort }) {
           )}
         </div>
       )}
+      {page !== 'settings' && <UpdateLine app={app} update={state.update} onShow={() => setPage('settings')} />}
       <nav aria-label={strings.nav.label}>
         {PAGES.map((name) => (
           <button key={name} type="button" aria-current={page === name ? 'page' : undefined} onClick={() => setPage(name)}>
@@ -49,7 +52,7 @@ export function AppView({ app, files }: { app: App; files: FilePort }) {
         <main>
           {page === 'tasks' && <PresetsSection app={app} data={state.data} onLoaded={() => setPage('timer')} />}
           {page === 'history' && <HistorySection data={state.data} />}
-          {page === 'settings' && <SettingsSection app={app} data={state.data} files={files} />}
+          {page === 'settings' && <SettingsSection app={app} state={state} files={files} />}
         </main>
       )}
     </div>

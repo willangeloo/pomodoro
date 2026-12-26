@@ -137,6 +137,10 @@ export const DEFAULTS: Settings = {
   autoStart: false,
   muted: false,
   theme: 'system',
+  balloon: true,
+  timeUp: true,
+  repeatSound: true,
+  lowerVolume: true,
 };
 
 export const profile = (id: string, name: string, over: Partial<Profile> = {}): Profile => ({

@@ -2,9 +2,9 @@
 
 import { checkPreset } from './presets';
 import { checkProfile, isAllowed, PROFILE_NUMBERS, STANDARD_ID } from './profiles';
-import { EXTRA_MINUTES } from './settings';
+import { DEFAULT_DEVICE, DEFAULT_SETTINGS, EXTRA_MINUTES } from './settings';
 import { MAX_BLOCK_MS } from './timer';
-import type { AppData, FocusRecord, Preset, Profile, Settings, TimerState, UserData } from './types';
+import type { AppData, DeviceData, FocusRecord, Preset, Profile, Settings, TimerState, UserData } from './types';
 
 type Json = Record<string, unknown>;
 
@@ -69,8 +69,9 @@ export function whole(value: unknown): number {
   return n;
 }
 
+/** What an earlier version did not have yet gets its default. */
 function settings(value: unknown): Settings {
-  const s = object(value);
+  const s = { ...DEFAULT_SETTINGS, ...object(value) };
   const extra = (minutes: unknown) => {
     const found = EXTRA_MINUTES.find((m) => m === minutes);
     check(found !== undefined);
@@ -82,7 +83,20 @@ function settings(value: unknown): Settings {
     shortStart: bool(s.shortStart),
     autoStart: bool(s.autoStart),
     muted: bool(s.muted),
+    repeatSound: bool(s.repeatSound),
+    lowerVolume: bool(s.lowerVolume),
+    balloon: bool(s.balloon),
+    timeUp: bool(s.timeUp),
     theme: oneOf(s.theme, THEMES),
+  };
+}
+
+function device(value: unknown): DeviceData {
+  const d = { ...DEFAULT_DEVICE, ...object(value) };
+  return {
+    trayHintShown: bool(d.trayHintShown),
+    checkUpdates: bool(d.checkUpdates),
+    lastUpdateCheckAt: nullable(d.lastUpdateCheckAt, time),
   };
 }
 
@@ -194,7 +208,10 @@ export function parseUserData(value: unknown): UserData | null {
 }
 
 export function parseAppData(value: unknown): AppData | null {
-  return orNull(() => ({ ...userData(value), timer: timer(object(value).timer) }));
+  return orNull(() => {
+    const d = object(value);
+    return { ...userData(d), device: device(d.device === undefined ? {} : d.device), timer: timer(d.timer) };
+  });
 }
 
 export function parseJson(source: string): { value: unknown } | null {

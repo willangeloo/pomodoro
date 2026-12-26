@@ -1,18 +1,20 @@
 import { useId, useRef, useState } from 'preact/hooks';
-import type { App } from '../core/app';
+import type { App, AppState } from '../core/app';
 import type { BackupError } from '../core/backup';
 import type { FilePort } from '../core/ports';
 import { EXTRA_MINUTES } from '../core/settings';
-import type { AppData, ExtraMinutes, Theme, UserData } from '../core/types';
+import type { ExtraMinutes, Theme, UserData } from '../core/types';
 import { strings } from '../i18n';
 import { ConfirmDialog } from './ConfirmDialog';
-import { once } from './once';
 import { ProfilesSection } from './ProfilesSection';
+import { Switch } from './Switch';
+import { UpdatesSection } from './UpdatesSection';
 
 const t = strings.settings;
 const THEMES: Theme[] = ['system', 'light', 'dark'];
 
-export function SettingsSection({ app, data, files }: { app: App; data: AppData; files: FilePort }) {
+export function SettingsSection({ app, state, files }: { app: App; state: AppState; files: FilePort }) {
+  const { data } = state;
   const { settings } = data;
   return (
     <>
@@ -34,7 +36,27 @@ export function SettingsSection({ app, data, files }: { app: App; data: AppData;
       <Switch label={t.autoStart} on={settings.autoStart} onChange={(autoStart) => app.updateSettings({ autoStart })} />
 
       <h2>{t.alertsHeading}</h2>
-      <Switch label={t.muted} on={settings.muted} onChange={(muted) => app.updateSettings({ muted })} />
+      <div class="switches">
+        <Switch label={t.muted} on={settings.muted} onChange={(muted) => app.updateSettings({ muted })} />
+        <Switch
+          label={t.repeatSound}
+          on={settings.repeatSound}
+          onChange={(repeatSound) => app.updateSettings({ repeatSound })}
+        />
+        {app.canLowerVolume && (
+          <Switch
+            label={t.lowerVolume}
+            on={settings.lowerVolume}
+            onChange={(lowerVolume) => app.updateSettings({ lowerVolume })}
+          />
+        )}
+        {app.hasSmallWindow && (
+          <>
+            <Switch label={t.balloon} on={settings.balloon} onChange={(balloon) => app.updateSettings({ balloon })} />
+            <Switch label={t.timeUp} on={settings.timeUp} onChange={(timeUp) => app.updateSettings({ timeUp })} />
+          </>
+        )}
+      </div>
 
       <h2>{t.appearanceHeading}</h2>
       <fieldset>
@@ -54,6 +76,8 @@ export function SettingsSection({ app, data, files }: { app: App; data: AppData;
 
       <h2>{t.dataHeading}</h2>
       <DataTools app={app} files={files} />
+
+      <UpdatesSection app={app} state={state} />
     </>
   );
 }
@@ -77,15 +101,6 @@ function MinutesField({ label, value, onChange }: MinutesProps) {
         ))}
       </select>
     </div>
-  );
-}
-
-function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <button type="button" role="switch" class="switch" aria-checked={on} onClick={once(() => onChange(!on))}>
-      <span class="track" aria-hidden="true" />
-      {label}
-    </button>
   );
 }
 

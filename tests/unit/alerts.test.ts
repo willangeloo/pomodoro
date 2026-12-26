@@ -33,6 +33,7 @@ describe('F3 alerts', () => {
 
   it('P-F3-01 alerts once, even if more ticks follow the end', async () => {
     const { device, app } = await open();
+    app.updateSettings({ repeatSound: false }); // the repeating sound is P-F20-01
     device.runBlock(app, 25);
     app.tick();
     device.jump(app, MINUTE);

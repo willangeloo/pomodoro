@@ -8,6 +8,19 @@ export function useAppState(app: App): AppState {
   return app.state;
 }
 
+/** Any click or key silences the sound. */
+export function useTouch(app: App): void {
+  useLayoutEffect(() => {
+    const touched = () => app.touched();
+    window.addEventListener('pointerdown', touched, true);
+    window.addEventListener('keydown', touched, true);
+    return () => {
+      window.removeEventListener('pointerdown', touched, true);
+      window.removeEventListener('keydown', touched, true);
+    };
+  }, [app]);
+}
+
 const TEXT_FIELDS = 'textarea, input:not([type=radio], [type=file])';
 
 /** Space starts or pauses, except while typing or in a dialog. Buttons are activated with Enter. */

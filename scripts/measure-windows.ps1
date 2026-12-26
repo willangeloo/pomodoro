@@ -7,17 +7,6 @@ param(
 )
 . "$PSScriptRoot/windows-app.ps1"
 
-function Get-Tree([int]$Id) {
-    $all = Get-CimInstance Win32_Process
-    $ids = @($Id)
-    do {
-        $before = $ids.Count
-        $children = @($all | Where-Object { $ids -contains $_.ParentProcessId } | ForEach-Object { [int]$_.ProcessId })
-        $ids = @($ids + $children | Sort-Object -Unique)
-    } while ($ids.Count -gt $before)
-    $ids
-}
-
 foreach ($n in 1..$Starts) {
     if ($n -gt 1) { Stop-Pomodoro $app }
     $app = Start-Pomodoro $Exe
@@ -34,8 +23,7 @@ foreach ($second in 1..$IdleSeconds) {
     Start-Sleep -Seconds 1
 }
 "TCP connections of the app and its WebView2 processes, sampled each second for $IdleSeconds s after start (N5): $(if ($connections) { ($connections | Sort-Object -Unique) -join ', ' } else { 'none' })"
-$private = (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $ids -contains [int]$_.IDProcess } |
-    Measure-Object WorkingSetPrivate -Sum).Sum
+$private = Get-PrivateMemory $ids
 $total = (Get-Process -Id $ids -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum
 if ($ids.Count -lt 2 -or $private -lt 5MB) { throw "Not a believable result: $($ids.Count) processes, $private bytes" }
 "Idle memory, $($ids.Count) processes: $([math]::Round($private / 1MB)) MB private, as Task Manager shows it (limit 150 MB)"

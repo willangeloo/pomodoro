@@ -7,7 +7,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 const t = strings.endBlock;
 
 /** Runs an action that makes a fresh start, asking first when that ends a block. */
-export function useEndBlock(app: App): { ask: (action: () => void) => void; dialog: ComponentChild } {
+export function useEndBlock(app: App, body = t.body): { ask: (action: () => void) => void; dialog: ComponentChild } {
   const [pending, setPending] = useState<{ action: () => void } | null>(null);
   const close = () => setPending(null);
   return {
@@ -23,7 +23,7 @@ export function useEndBlock(app: App): { ask: (action: () => void) => void; dial
           pending.action();
         }}
       >
-        {t.body}
+        {body}
       </ConfirmDialog>
     ),
   };

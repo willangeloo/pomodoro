@@ -154,6 +154,32 @@ nav button[aria-current] { border-bottom-color: var(--accent); font-weight: 600;
 /* The message needs the room. */
 .timer.compact:has(.block-alert) .time { font-size: 2.75rem; }
 
+/* The small window next to the clock. It is transparent around the panel. */
+html.popup { background: transparent; overflow: hidden; }
+.timer.popup {
+  position: fixed;
+  inset: 0.4rem;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid rgb(255 255 255 / 0.4);
+  border-radius: 0.6rem;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.5);
+  overflow: hidden;
+  user-select: none;
+}
+.popup h1 { font-size: 1.1rem; }
+.popup .time { font-size: 2.75rem; font-weight: 400; }
+.popup-header { display: flex; align-items: baseline; gap: 0.75rem; }
+.popup-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.popup-actions button { flex: 1 0 auto; min-height: 2rem; padding: 0 0.6rem; }
+.popup .popup-actions .main-action { min-width: 0; }
+@keyframes slide { from { transform: translateY(calc(100% + 0.8rem)); } }
+@media (prefers-reduced-motion: no-preference) {
+  .popup:not([data-view='mini']) { animation: slide 200ms ease-out; }
+  .popup.leaving:not([data-view='mini']) { animation: slide 200ms ease-in reverse forwards; }
+}
+
 /* Presets and profiles */
 .preset-form { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: start; }
 .preset-form .field { flex: 1 1 9rem; min-width: 0; }
@@ -207,6 +233,13 @@ tfoot { font-weight: 700; }
 .status.interrupted { color: var(--accent); }
 
 /* Settings */
+.switches { display: flex; flex-direction: column; align-items: start; gap: 0.25rem; }
+.switch { text-align: left; }
+a { color: var(--accent); }
+.update-status { margin: 0.75rem 0; }
+.update-status button { margin-top: 0.5rem; }
+.release-notes { max-height: 14rem; margin-top: 0.5rem; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.update-line { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; padding: 0.5rem 1rem; background: var(--surface); border-bottom: 1px solid var(--line); }
 .settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1rem; margin-bottom: 1rem; }
 .switch { display: inline-flex; align-items: center; gap: 0.75rem; border: 0; background: none; padding: 0.3rem 0; }
 .track { position: relative; flex: none; width: 2.75rem; height: 1.5rem; border: 2px solid var(--control-line); border-radius: 1rem; }
