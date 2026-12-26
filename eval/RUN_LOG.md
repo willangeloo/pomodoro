@@ -155,3 +155,15 @@ See the sections above.
 | reviewer, second look at the fixes | no must-fix, no should-fix, 3 wording nits | fixed; these last wording changes were not checked again |
 
 Unrequested changes: the end message shows the new length when another profile is chosen (found by qa-tester).
+
+### Version 0.3.0
+
+| Agent | Result | Outcome |
+|---|---|---|
+| test-writer (unit) | Tests for P-F16 to P-F21 before the code | all pass |
+| test-writer (e2e) | 65 tests for the small window, sound and updates; one test pressed Start after Leap, which starts by itself | test corrected |
+| reviewer | 1 must-fix (window and tray icon gone when Windows refuses the installer), 8 should-fix, 9 nits | all fixed; tests added where the bug can be seen without Windows |
+
+Checked in documentation or source, not guessed: Tauri 2.13.1, tao 0.38, tray-icon 0.27 and tauri-plugin-updater 2.14.1 (source in the registry), the updater guide of Tauri.
+
+Unrequested changes: none in the app. The version test no longer names one version.
