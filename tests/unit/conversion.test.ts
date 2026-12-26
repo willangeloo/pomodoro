@@ -176,12 +176,12 @@ describe('F15 converting data from version 1.0.0', () => {
     expect(app.state.data.presets).toEqual([]);
   });
 
-  it('P-F15-05 the app is version 0.2.0 everywhere it is declared', () => {
+  it('P-F15-05 the app is version 0.3.0 everywhere it is declared', () => {
     const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-    expect(JSON.parse(read('package.json')).version).toBe('0.2.0');
+    expect(JSON.parse(read('package.json')).version).toBe('0.3.0');
     // Without a version of its own, Tauri takes the one in Cargo.toml.
     const tauri = JSON.parse(read('src-tauri/tauri.conf.json')).version as string | undefined;
-    expect([undefined, '0.2.0', '../package.json']).toContain(tauri);
+    expect([undefined, '0.3.0', '../package.json']).toContain(tauri);
     expect(read('src-tauri/Cargo.toml')).toMatch(/^version = "0\.2\.0"$/m);
   });
 });
