@@ -1,13 +1,15 @@
 # Pomodoro
 
-A small focus timer for your computer. Work in blocks of 25 minutes, take short breaks, and see where your time went.
+A small focus timer for your computer. Work in blocks of 25 minutes, take short breaks, and see where your time went. It is a beta: it works, but it is still changing.
 
-- **Timer:** focus, short break, long break after every 4 focus blocks. You can change all the lengths.
-- **Tasks:** plan your tasks, estimate them in focus blocks, and see the blocks add up.
+- **Timer:** focus, short break, long break after every 4 focus blocks. Add a few minutes or take a quick break at any time.
+- **Profiles and presets:** save the block lengths you like, and set up your usual work with one click.
 - **History:** today, this week, and a chart of the last 7 days.
 - **Private:** no account, no internet needed. Your data stays on your computer.
 
-![The timer with a task list](docs/screenshots/tasks.png)
+![The timer](docs/screenshots/timer.png)
+
+![Presets](docs/screenshots/tasks.png)
 
 ![History with a chart of the last 7 days](docs/screenshots/history.png)
 
@@ -33,7 +35,9 @@ On a work or school computer, the organisation may also block new apps. Ask the 
 
 ### Updating
 
-**To update,** download and run the newest installer from the same page. Your data is kept.
+**To update,** close Pomodoro, then download and run the newest installer from the same page. Your data is kept.
+
+**From version 1.0.0 to 0.2.0:** the installer says that a newer version is already installed, because the number went down. Choose **Do not uninstall** and click **Next**. Your tasks become presets; the [changelog](CHANGELOG.md) says what else changes.
 
 <details>
 <summary>macOS and Linux</summary>
@@ -47,17 +51,27 @@ These builds are made automatically but have not been tested by a person.
 
 ## How to use it
 
-1. Type a task and click **Add task**. The estimate is optional.
-2. Click **Activate** on the task you want to work on.
-3. Click **Start**, or press **Space**.
-4. When the time is up you hear a sound and get a notification. Click **Start** for the next block.
+1. Click **Start**, or press **Space**. That is all you need for a normal 25-minute focus block.
+2. When the time is up you hear a sound and get a notification. Click **Start** for the next block.
+
+**On the Timer page:**
+
+- **Short start:** tick it before you begin. The run starts with a block as short as your short break, to warm up, and goes straight on into focus.
+- **Delay** adds 3 minutes to the block, as often as you like. When the time is already up, the message at the end has the same button.
+- **Quick break** stops a focus block for 3 minutes. Afterwards it goes on where it was.
+- **Leap** ends the block and starts the next one at once. **Reset** starts the block over.
+- **Run 1 · 2 / 4** means that 2 of the 4 focus blocks of the first run are done. After the last one, run 2 begins by itself. **New run** goes back to the beginning.
+- **Compact window** gives you a small timer that stays on top of other windows.
+
+**On the Tasks page,** make presets for work you do often: a name, a number of focus blocks and a timer profile. Click a preset to load it on the timer.
+
+**In Settings,** add timer profiles with other lengths, and choose how long Delay and Quick break are (3, 4 or 5 minutes), automatic start, mute, and the light or dark theme.
 
 Good to know:
 
-- **Skip** ends the block and goes to the next one. **Reset** starts the block over. A focus block you cut short is kept in the history as "Interrupted" and is not counted in your totals. So is a block that was running when you closed the app.
-- **Compact window** gives you a small timer that stays on top of other windows.
+- A focus block you cut short is kept in the history as "Interrupted" and is not counted in your totals. So is a block that was running when you closed the app. Once a block has reached its normal length it counts, even if you cut the added time short.
+- Opening the app always begins a new run.
 - **Space** starts and pauses, except while you type. To press a button with the keyboard, move to it with **Tab** and press **Enter**.
-- **Settings** has the block lengths, automatic start, mute, and the light or dark theme.
 - No notifications? Check Windows Settings → System → Notifications, and that Do not disturb is off. The sound and the message inside the app work anyway.
 
 ## Where your data is
@@ -110,9 +124,9 @@ npm run test:e2e        # needs Google Chrome; set CHROME_PATH if it is not foun
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-To release, set the same version in `package.json` and `src-tauri/Cargo.toml`, update `CHANGELOG.md`, and push a tag such as `v1.0.0`, or create the release with that tag on GitHub. GitHub Actions then builds the installers and adds them to the release, which takes about 15 to 20 minutes. Until then the release has no `-setup.exe`.
+To release, set the same version in `package.json` and `src-tauri/Cargo.toml`, update `CHANGELOG.md`, and push a tag such as `v0.2.0`, or create the release with that tag on GitHub. GitHub Actions then builds the installers and adds them to the release, which takes about 15 to 20 minutes. Until then the release has no `-setup.exe`.
 
-How the code is organised: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The app was built by an AI coding agent from [a brief](docs/BRIEF.md) and [a contract](docs/CONTRACT.md).
+How the code is organised: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The app was built by an AI coding agent from [a brief](docs/BRIEF.md) and [a contract](docs/CONTRACT-2.md).
 
 ## Licence
 
