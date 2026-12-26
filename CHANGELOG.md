@@ -2,6 +2,23 @@
 
 Versions below 1.0 are betas.
 
+## 0.3.0 (beta)
+
+On Windows:
+
+- **Icon next to the clock:** Minimise hides the window there, and the timer goes on. A click opens it again.
+- **Mini-player:** point at the icon to see the time and to pause, delay, take a quick break or leap.
+- **Balloon:** shortly before a block ends, a small window slides up with the time left.
+- **"Time's up" window** in place of the Windows notification, with Start next and Delay. It never takes the keyboard from your program.
+- **Other apps get quieter** while the sound plays, and then go back to their own volume.
+- **Update button:** Settings can look for a new version on GitHub, download it and install it. The app uses the internet only for that.
+
+On every system:
+
+- The sound repeats every 5 seconds until you react, for at most 2 minutes. You can turn this off in Settings.
+
+Your presets, profiles, history and settings are kept.
+
 ## 0.2.0 (beta)
 
 This is newer than 1.0.0, although the number is lower: the first version was released as 1.0.0 too early.
