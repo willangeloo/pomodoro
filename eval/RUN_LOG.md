@@ -163,6 +163,7 @@ Unrequested changes: the end message shows the new length when another profile i
 | test-writer (unit) | Tests for P-F16 to P-F21 before the code | all pass |
 | test-writer (e2e) | 65 tests for the small window, sound and updates; one test pressed Start after Leap, which starts by itself | test corrected |
 | reviewer | 1 must-fix (window and tray icon gone when Windows refuses the installer), 8 should-fix, 9 nits | all fixed; tests added where the bug can be seen without Windows |
+| qa-tester | No must-fix, 4 should-fix (a double click on Download could turn on the automatic check or cancel; a failed installation was not said on other pages; gaps in the release guide and the manual checks), 6 nits | fixed, except: with the window for "Time's up" turned off there is no Windows notification either (as specified, P-F19-03), and the sound goes on when the app only comes to the front (P-F20-02 asks for a reaction) |
 
 Checked in documentation or source, not guessed: Tauri 2.13.1, tao 0.38, tray-icon 0.27 and tauri-plugin-updater 2.14.1 (source in the registry), the updater guide of Tauri.
 

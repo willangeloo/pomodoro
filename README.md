@@ -37,7 +37,7 @@ On a work or school computer, the organisation may also block new apps. Ask the 
 
 ### Updating
 
-**From version 0.3.0 on Windows:** open **Settings → Updates** and click **Check for updates**, then **Download**. The timer goes on meanwhile. When the new version is ready, click **Restart and update**: the app closes, installs it and opens again with your data. With **Check when the app opens**, the app looks once a day by itself; this is off until you turn it on.
+**From version 0.3.0 on Windows:** open **Settings → Updates** and click **Check for updates**, then **Download**. The timer goes on meanwhile. When the new version is ready, click **Restart and update**: the app closes, installs it and opens again with your data. If you close the app before that, download it again next time. With **Check when the app opens**, the app looks once a day by itself; this is off until you turn it on.
 
 GitHub sees your internet address when the app looks for updates, as with any download. No data about you or your timer is sent.
 

@@ -2,13 +2,13 @@
 
 Before the first release with updates, make the update key once: see "Update key" at the end.
 
-1. Set the version in `package.json` and `src-tauri/Cargo.toml` (and their lock files) and add a part `## X.Y.Z` at the top of `CHANGELOG.md`: its text is what the app shows as "what is new". Merge to `main`.
+1. Let the coding agent do this step, or do it by hand: set the version in `package.json` and `src-tauri/Cargo.toml` (and their lock files) and add a part `## X.Y.Z` at the top of `CHANGELOG.md`: its text is what the app shows as "what is new". Merge to `main`.
 2. Create the release on GitHub with the tag `vX.Y.Z` on `main` and the title `Pomodoro vX.Y.Z (beta)`. Do not tick "pre-release": the app and the installation guide look at the latest release.
 3. After 15 to 25 minutes the installers are under **Assets**.
 4. GitHub then waits for you: open the run under **Actions → Release**, click **Review deployments**, tick `release` and click **Approve and deploy**. This signs the installer.
 5. A minute later `latest.json` is under **Assets** too. From now on the app finds the new version.
 
-Until step 5, "Check for updates" says "Could not check", because the latest release has no update information yet. The installer itself can be downloaded all the time.
+Until step 5, "Check for updates" says "Could not check", because the latest release has no update information yet. The installer can already be downloaded by hand.
 
 ## If something fails
 
@@ -38,8 +38,8 @@ The app installs only what was signed with the owner's private key. It is made o
    ```
 
 2. There are now two files in your user folder: `pomodoro-update.key` (private) and `pomodoro-update.key.pub` (public). Keep a copy of the private one and the password in a safe place, such as a password manager.
-3. On GitHub, open **Settings → Environments → New environment** and name it `release`.
+3. On GitHub, open this repository, then **Settings → Environments → New environment** and name it `release`.
    - Tick **Required reviewers**, add yourself and save. Leave "Prevent self-review" off.
    - Under **Deployment branches and tags** choose **Selected branches and tags** and add a rule for the **tag** `v*`.
    - Under **Environment secrets** add `TAURI_SIGNING_PRIVATE_KEY` (the whole text of `pomodoro-update.key`) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-4. The text of `pomodoro-update.key.pub` goes into `src-tauri/tauri.conf.json` as `plugins.updater.pubkey`. It is public and may be shared.
+4. The text of `pomodoro-update.key.pub` goes into `src-tauri/tauri.conf.json` as `plugins.updater.pubkey`. It is public and may be shared: send it to the coding agent, which puts it there. By hand: open the file on GitHub on the branch `main`, click the pencil, paste the one long line between the quotes after `"pubkey":`, and click **Commit changes**.

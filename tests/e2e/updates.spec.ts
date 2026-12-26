@@ -185,6 +185,21 @@ test('P-F21-03 the download shows its progress while the timer goes on, and can 
   await expect(status(page)).toContainText('Downloading…');
 });
 
+for (const width of [360, 1280]) {
+  test(`P-F21-03 P-F21-09 a double click on Download only starts the download, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    for (const notes of ['- Fixes', '- One more thing\n'.repeat(14)]) {
+      await start(page, { notes });
+      await check(page);
+      await button(page, 'Download').dblclick();
+      await expect(status(page)).toContainText('Downloading…');
+      expect(await calls(page, 'updates.cancel')).toBe(0);
+      await expect(checkOnOpen(page)).toHaveAttribute('aria-checked', 'false');
+      await expect(button(page, 'Cancel')).toBeFocused();
+    }
+  });
+}
+
 test('P-F21-03 a failed download can be tried again', async ({ page }) => {
   await start(page);
   await download(page);
@@ -291,6 +306,17 @@ test('P-F21-07 when Windows does not start the installer the app stays usable', 
   await goto(page, 'Timer');
   await runBlock(page, '01:00');
   await expect(timeLeft(page)).toHaveText('24:00');
+});
+
+test('P-F21-07 a failed installation is also said on the other pages, with the way to Settings', async ({ page }) => {
+  await start(page, { install: 'reject' });
+  await makeReady(page);
+  await goto(page, 'Timer');
+  await line(page).getByRole('button', { name: 'Restart and update', exact: true }).click();
+  await expect(line(page)).toContainText('Windows did not start the installer.');
+  await line(page).getByRole('button', { name: 'Show', exact: true }).click();
+  await expect(status(page)).toContainText('Windows did not start the installer.');
+  await expect(page.getByRole('link', { name: 'All releases', exact: true })).toBeVisible();
 });
 
 // Check when the app opens

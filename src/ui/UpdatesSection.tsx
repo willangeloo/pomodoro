@@ -40,31 +40,52 @@ export function UpdatesSection({ app, state }: { app: App; state: AppState }) {
 }
 
 function Status({ app, update }: { app: App; update: UpdateState }) {
-  const download = (
-    <button type="button" class="primary" onClick={once(() => void app.downloadUpdate())}>
-      {t.download}
-    </button>
-  );
+  const endBlock = useEndBlock(app, t.endBlock);
+  const install = () => endBlock.ask(() => void app.installUpdate());
+  const step = nextStep(update.phase);
   const text = statusText(update);
   return (
     <div class="update-status">
       {/* Always there, so that screen readers announce a change. */}
       <div role="status" data-testid="update-status">
         {text && <p>{text}</p>}
-        {update.phase === 'available' && update.notes && <p class="release-notes">{update.notes}</p>}
-        {update.phase === 'ready' && <p class="muted">{t.ifNotReopened}</p>}
-        {(update.phase === 'available' || update.phase === 'downloadFailed') && download}
-        {update.phase === 'downloading' && (
-          <button type="button" onClick={once(() => app.cancelDownload())}>
-            {t.cancel}
+        {'notes' in update && update.notes && <p class="release-notes">{update.notes}</p>}
+        {/* One button that stays in its place for every step: the second click of a double click must not
+            hit something else, and the keyboard focus stays. */}
+        {step && (
+          <button
+            type="button"
+            class={step === 'cancel' ? '' : 'primary'}
+            onClick={once(() => {
+              if (step === 'download') void app.downloadUpdate();
+              else if (step === 'cancel') app.cancelDownload();
+              else install();
+            })}
+          >
+            {t[step]}
           </button>
         )}
-        {(update.phase === 'ready' || update.phase === 'saveFailed' || update.phase === 'installFailed') && (
-          <InstallButton app={app} />
-        )}
+        {update.phase === 'ready' && <p class="muted">{t.ifNotReopened}</p>}
       </div>
+      {endBlock.dialog}
     </div>
   );
+}
+
+function nextStep(phase: UpdateState['phase']): 'download' | 'cancel' | 'install' | null {
+  switch (phase) {
+    case 'available':
+    case 'downloadFailed':
+      return 'download';
+    case 'downloading':
+      return 'cancel';
+    case 'ready':
+    case 'saveFailed':
+    case 'installFailed':
+      return 'install';
+    default:
+      return null;
+  }
 }
 
 function InstallButton({ app }: { app: App }) {
@@ -102,17 +123,18 @@ function statusText(update: UpdateState): string | null {
 
 /** One line on the other pages. */
 export function UpdateLine({ app, update, onShow }: { app: App; update: UpdateState; onShow: () => void }) {
-  if (update.phase !== 'ready' && !(update.phase === 'available' && update.automatic)) return null;
+  const canInstall = nextStep(update.phase) === 'install';
+  if (!canInstall && !(update.phase === 'available' && update.automatic)) return null;
   return (
     <div class="update-line" role="status" data-testid="update-line">
-      <p>{t[update.phase](update.version)}</p>
-      {update.phase === 'ready' ? (
-        <InstallButton app={app} />
-      ) : (
+      <p>{statusText(update)}</p>
+      <div class="button-row">
+        {canInstall && <InstallButton app={app} />}
+        {/* Settings says more: what to do if the app does not open again, and where all releases are. */}
         <button type="button" onClick={onShow}>
           {t.show}
         </button>
-      )}
+      </div>
     </div>
   );
 }
