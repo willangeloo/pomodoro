@@ -23,6 +23,16 @@ Pomodoro is now in your Start menu.
 
 On some older Windows 10 computers, the installer first downloads Microsoft WebView2, a free Windows component, so it needs internet that one time. The app itself never uses the internet.
 
+### If Windows blocks the app and there is no "Run anyway"
+
+Some Windows 11 computers show **"Smart App Control blocked an app that may be unsafe"**, with only the buttons **Okay** and **Get apps from the Store**. Smart App Control blocks apps that have no paid certificate, and Pomodoro has none. Downloading it again does not help, and [Windows has no exception for a single app](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003).
+
+Pomodoro cannot be installed on that computer for now. Please use it on another one. We do not recommend turning Smart App Control off: it protects the whole computer, and on some versions of Windows it cannot be turned on again without reinstalling.
+
+On a work or school computer, the organisation may also block new apps. Ask the IT department.
+
+### Updating
+
 **To update,** download and run the newest installer from the same page. Your data is kept.
 
 <details>
