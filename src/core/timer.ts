@@ -134,6 +134,13 @@ export function leap(timer: TimerState, rules: Rules, now: number): Transition {
   return { timer: start(following(timer, ended?.status === 'completed', rules), now), ended };
 }
 
+/** Whether a delayed block reached its original length after it was last seen. From then on it counts as completed. */
+export function passedOriginalLength(timer: TimerState, now: number): boolean {
+  if (timer.addedMs === 0 || timer.lastSeenAt === null) return false;
+  const original = timer.plannedMs - timer.addedMs;
+  return elapsedMs(timer, timer.lastSeenAt) < original && elapsedMs(timer, now) >= original;
+}
+
 /** The same block at its own length, not running. A block that was done apart from its added time stays done. */
 export function reset(timer: TimerState, rules: Rules, now: number): Transition {
   if (timer.kind === 'quickBreak') {
@@ -141,7 +148,8 @@ export function reset(timer: TimerState, rules: Rules, now: number): Transition 
   }
   const ended = cutShort(timer, now);
   if (ended?.status === 'completed') return { timer: following(timer, true, rules), ended };
-  return { timer: { ...idle(timer.kind, timer, rules), fresh: timer.fresh }, ended };
+  const again = { ...idle(timer.kind, timer, rules), fresh: timer.fresh };
+  return { timer: timer.kind === 'focus' ? nextRunIfDone(again, rules) : again, ended };
 }
 
 /** Leaves whatever is in progress for a fresh start. */

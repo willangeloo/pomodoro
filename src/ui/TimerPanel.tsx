@@ -69,7 +69,7 @@ function Controls({ app, state, mainButton }: Omit<Props, 'view'> & { mainButton
   const id = useId();
 
   const button = (label: string, action: () => void, enabled = true, title?: string) => (
-    <button type="button" aria-disabled={!enabled} title={title} onClick={once(action)}>
+    <button type="button" aria-disabled={!enabled} title={title} onClick={once(() => enabled && action())}>
       {label}
     </button>
   );
@@ -120,7 +120,7 @@ function Controls({ app, state, mainButton }: Omit<Props, 'view'> & { mainButton
         </div>
         <div class="button-row">
           {button(t.newRun, () => endBlock.ask(() => app.newRun()))}
-          {app.preset && button(t.noPreset, () => endBlock.ask(() => app.loadPreset(null)))}
+          {button(t.noPreset, () => endBlock.ask(() => app.loadPreset(null)), app.preset !== null)}
           {button(t.compact, () => app.setCompact(true))}
         </div>
       </div>

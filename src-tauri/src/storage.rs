@@ -32,29 +32,30 @@ pub fn save(dir: &Path, text: &str) -> io::Result<()> {
 
 /// Renames the data file to `data.unreadable-<time>.json` and returns the new path.
 pub fn set_aside(dir: &Path) -> io::Result<PathBuf> {
-    let copy = copy_path(dir, "unreadable");
+    let millis = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis());
+    let copy = dir.join(format!("data.unreadable-{millis}.json"));
     fs::rename(dir.join(DATA_FILE), &copy)?;
     Ok(copy)
 }
 
-/// Copies the data file to `data.<label>-<time>.json` and returns the new path. Never overwrites.
+/// Copies the data file to `data.<label>.json` and returns the new path. Never overwrites.
 pub fn keep_copy(dir: &Path, label: &str) -> io::Result<PathBuf> {
-    if !label.chars().all(|c| c.is_ascii_alphanumeric()) {
+    if !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
         return Err(ErrorKind::InvalidInput.into());
     }
     let contents = fs::read(dir.join(DATA_FILE))?;
-    let copy = copy_path(dir, label);
+    let copy = dir.join(format!("data.{label}.json"));
     let mut file = File::create_new(&copy)?;
-    file.write_all(&contents)?;
-    file.sync_all()?;
+    let written = file.write_all(&contents).and_then(|()| file.sync_all());
+    if let Err(error) = written {
+        // Half a copy would look like a good one.
+        drop(file);
+        let _ = fs::remove_file(&copy);
+        return Err(error);
+    }
     Ok(copy)
-}
-
-fn copy_path(dir: &Path, label: &str) -> PathBuf {
-    let millis = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis());
-    dir.join(format!("data.{label}-{millis}.json"))
 }
 
 #[cfg(test)]
@@ -111,13 +112,11 @@ mod tests {
     fn p_f15_02_a_copy_is_kept_and_the_data_file_stays() {
         let dir = TempDir::new("keep-copy");
         save(&dir.0, "Revisão 🍅").unwrap();
-        let first = keep_copy(&dir.0, "v1").unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(5));
+        let copy = keep_copy(&dir.0, "v1-20261226-131022-123").unwrap();
+        assert!(copy.ends_with("data.v1-20261226-131022-123.json"));
         save(&dir.0, "second").unwrap();
-        let second = keep_copy(&dir.0, "v1").unwrap();
-        assert_ne!(first, second);
-        assert_eq!(fs::read_to_string(first).unwrap(), "Revisão 🍅");
-        assert_eq!(fs::read_to_string(second).unwrap(), "second");
+        assert!(keep_copy(&dir.0, "v1-20261226-131022-123").is_err());
+        assert_eq!(fs::read_to_string(copy).unwrap(), "Revisão 🍅");
         assert_eq!(load(&dir.0).unwrap().as_deref(), Some("second"));
     }
 

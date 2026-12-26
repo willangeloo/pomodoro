@@ -196,7 +196,8 @@ export class App {
     if (this.failedAt !== null && Math.abs(now - this.failedAt) >= HEARTBEAT_MS) this.save(false);
     if (this.endIfDue()) return;
     const { timer: t } = this.data;
-    if (t.status === 'running' && Math.abs(now - (t.lastSeenAt ?? 0)) >= HEARTBEAT_MS) {
+    const due = Math.abs(now - (t.lastSeenAt ?? 0)) >= HEARTBEAT_MS || timer.passedOriginalLength(t, now);
+    if (t.status === 'running' && due) {
       this.set({ data: { ...this.data, timer: { ...t, lastSeenAt: now } } });
       this.save(this.failedAt === null);
     } else if (this.updateTitle() || this.dayChanged()) {
