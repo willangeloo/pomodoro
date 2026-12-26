@@ -2,7 +2,7 @@
 
 These need a person at a Windows 10 or 11 computer. They take about 20 minutes.
 
-**Before you start:** install the app, then in Settings edit the profile Standard: set Focus and Short break to 1 minute. For the checks without a release, download `installer-nsis` from the latest CI run on GitHub (Actions → CI → Artifacts).
+**Before you start:** install the app. If you already use it, save your data with Settings → **Export backup (JSON)**. Then in Settings edit the profile Standard: set Focus and Short break to 1 minute. For the checks without a release, download `installer-nsis` from the latest CI run on GitHub (Actions → CI → Artifacts).
 
 | Id | Do this | Expect |
 |---|---|---|
@@ -32,7 +32,7 @@ These need a person at a Windows 10 or 11 computer. They take about 20 minutes.
 | N7 | Set Windows display scaling to 125% and 150% | Nothing is cut off |
 | N3, N4 | Close the app, then run the command below | Ready within 2 s; at most 150 MB |
 
-**When you are done:** set the profile Standard back to 25 and 5 minutes. **Import backup** also brings your own data back, if you exported it before.
+**When you are done:** set the profile Standard back to 25 and 5 minutes. If you exported a backup, **Import backup** brings your own data back.
 
 For the last check, get a copy of this repository (**Code → Download ZIP** on GitHub) and extract it. Open the extracted folder in File Explorer, type `powershell` into the address bar and press Enter. Then run:
 

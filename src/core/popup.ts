@@ -142,6 +142,11 @@ export class SmallWindow {
 
   /** Shows the present state, if it differs from what is on screen. */
   render(): void {
+    if (this.shown !== null && this.view !== this.shown) {
+      // After any view, the mini-player opens or stays only if the pointer is on the icon now.
+      this.miniOpen = this.onIcon;
+      this.miniChangeAt = null;
+    }
     const { view } = this;
     if (view === null) {
       if (this.shown !== null) this.port.close();
@@ -154,11 +159,6 @@ export class SmallWindow {
     if (view === this.shown) {
       if (text !== this.lastContent) this.port.update(content);
     } else {
-      if (this.shown === 'mini') {
-        // Afterwards it comes back only if the pointer is still on the icon.
-        this.miniOpen = this.onIcon;
-        this.miniChangeAt = null;
-      }
       this.shown = view;
       // The pointer has to be reported again for the new view.
       this.onWindow = false;

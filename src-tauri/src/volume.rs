@@ -33,17 +33,19 @@ fn lower(session: &Session) -> Lowered {
     }
 }
 
+/// Of this session, or of an earlier one of the same program, which was started again since.
+fn entry_of<'a>(entries: &'a [Lowered], session: &Session) -> Option<&'a Lowered> {
+    let same = entries.iter().find(|e| e.session == session.session);
+    same.or_else(|| entries.iter().find(|e| e.program == session.program))
+}
+
 /// The volume to set for each session (None: leave it alone), and the entries of programs that do not
 /// run now. A volume that is no longer the lowered one was changed by the user.
 fn put_back(entries: &[Lowered], sessions: &[Session]) -> (Vec<Option<f32>>, Vec<Lowered>) {
-    let of = |s: &Session| {
-        let same = entries.iter().find(|e| e.session == s.session);
-        same.or_else(|| entries.iter().find(|e| e.program == s.program))
-    };
     let volumes = sessions
         .iter()
         .map(|s| {
-            of(s)
+            entry_of(entries, s)
                 .filter(|e| (e.lowered - s.volume).abs() < 0.001)
                 .map(|e| e.before)
         })
@@ -91,7 +93,7 @@ pub mod system {
         },
     };
 
-    use super::{lower, put_back, Lowered, Session};
+    use super::{entry_of, lower, put_back, Lowered, Session};
 
     enum Job {
         Lower,
@@ -220,12 +222,7 @@ pub mod system {
         for ((volume, control), session) in volumes.into_iter().zip(controls).zip(&sessions) {
             let Some(volume) = volume else { continue };
             if unsafe { control.SetMasterVolume(volume, std::ptr::null()) }.is_err() {
-                missing.extend(
-                    entries
-                        .iter()
-                        .find(|e| e.session == session.session)
-                        .cloned(),
-                );
+                missing.extend(entry_of(&entries, session).cloned());
             }
         }
         let _ = write(file, &missing);

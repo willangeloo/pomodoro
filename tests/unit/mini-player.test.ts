@@ -125,6 +125,27 @@ describe('F17 F19 F14 one view at a time', () => {
     expect(device.popup.view).toBeNull();
   });
 
+  it.each<DeviceEvent>(['startNext', 'close'])(
+    'P-F17-02 passing the icon on the way to "Time\'s up" opens no mini-player after %s',
+    async (event) => {
+      const { device, app } = await openWindows();
+      app.start();
+      device.jump(app, 24 * MINUTE);
+      device.pass(app, 60_000);
+      expect(device.popup.view).toBe('timeUp');
+      device.send(app, 'trayEnter');
+      device.pass(app, 400);
+      device.send(app, 'trayLeave');
+      device.pass(app, 200);
+      device.send(app, 'popupEnter');
+      device.pass(app, 1000);
+      device.send(app, event);
+      device.pass(app, 5000);
+      expect(device.popup.view).toBeNull();
+      expect(device.popup.views).not.toContain('mini');
+    },
+  );
+
   it('P-F19-01 "Time\'s up" replaces the balloon', async () => {
     const { device, app } = await openWindows();
     app.start();

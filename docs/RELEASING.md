@@ -2,7 +2,7 @@
 
 Before the first release with updates, make the update key once: see "Update key" at the end.
 
-1. Let the coding agent do this step, or do it by hand: set the version in `package.json` and `src-tauri/Cargo.toml` (and their lock files) and add a part `## X.Y.Z` at the top of `CHANGELOG.md`: its text is what the app shows as "what is new". Merge to `main`.
+1. Let the coding agent do this step, or do it by hand: set the version of `pomodoro` in `package.json`, `package-lock.json` (two places at the top), `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock`, and add a part `## X.Y.Z` at the top of `CHANGELOG.md`: its text is what the app shows as "what is new". Merge to `main`.
 2. Create the release on GitHub with the tag `vX.Y.Z` on `main` and the title `Pomodoro vX.Y.Z (beta)`. Do not tick "pre-release": the app and the installation guide look at the latest release.
 3. After 15 to 25 minutes the installers are under **Assets**.
 4. GitHub then waits for you: open the run under **Actions → Release**, click **Review deployments**, tick `release` and click **Approve and deploy**. This signs the installer.
@@ -31,7 +31,7 @@ The app installs only what was signed with the owner's private key. It is made o
 
 **Never put the private key or its password into the repository, an issue or a chat.** If it is lost, installed apps can no longer update themselves and everybody has to install by hand once.
 
-1. Install [Node.js](https://nodejs.org), then open a new PowerShell window and run this. It asks for a password twice: choose a new, long one. Nothing appears while you type it.
+1. Install [Node.js](https://nodejs.org), then open a new PowerShell window and run this. If it asks "Ok to proceed?", press **y** and Enter. It asks for a password twice: choose a new, long one. Nothing appears while you type it.
 
    ```bash
    npx.cmd "@tauri-apps/cli@2.13.1" signer generate -w "$HOME/pomodoro-update.key"

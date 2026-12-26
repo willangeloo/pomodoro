@@ -200,6 +200,23 @@ for (const width of [360, 1280]) {
   });
 }
 
+test('P-F21-04 a click on Cancel just when the download ends does not install', async ({ page }) => {
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await start(page);
+    await download(page);
+    const box = (await button(page, 'Cancel').boundingBox())!;
+    await page.evaluate(() => window.device.finishDownload());
+    await expect(button(page, 'Restart and update')).toBeVisible();
+    for (const x of [5, box.width / 2, box.width - 5]) {
+      for (const y of [3, box.height - 3]) await page.mouse.click(box.x + x, box.y + y);
+    }
+    await page.keyboard.press('Enter');
+    await settle(page);
+    expect(await calls(page, 'updates.install'), `at ${width}px`).toBe(0);
+  }
+});
+
 test('P-F21-03 a failed download can be tried again', async ({ page }) => {
   await start(page);
   await download(page);

@@ -172,15 +172,27 @@ app = await start();
 await app.button('Check for updates').click();
 await app.status.getByText(`Version ${NEW} is available.`).waitFor();
 await app.status.getByText('<b>New</b> things').waitFor();
-await app.button('Download').click();
-await app.status.getByText(`Version ${NEW} is ready.`).waitFor();
+// The download ends while the window is hidden next to the clock: nothing may open by itself.
+const mainWindowShown = () => powershell('. scripts/windows-app.ps1; [Win]::Find((Get-Process pomodoro).Id) -ne 0') === 'True';
+powershell('. scripts/windows-app.ps1; [void][Win]::ShowWindow([Win]::Find((Get-Process pomodoro).Id), 6)');
+await until('Hiding to the tray', 10, () => !mainWindowShown());
+// Playwright's own clicks and waits need a visible page.
+await app.button('Download').evaluate((button) => button.click());
+await until('The download', 30, async () => (await app.status.textContent()).includes(`Version ${NEW} is ready.`));
+await sleep(3000);
+assert(!mainWindowShown() && installed() === current, 'Something opened or was installed by itself after the download');
+console.log('Download ended with the window hidden: nothing opened by itself');
+spawn(exe, [], { detached: true, stdio: 'ignore' }).unref(); // Brings the window back.
+await until('Showing the window again', 10, mainWindowShown);
 await app.go('Timer');
 await app.button('Start').click();
 await sleep(1500);
 await app.page.getByTestId('update-line').getByRole('button', { name: 'Restart and update' }).click();
 await app.button('End block').click();
 await until('Installing the new version', 60, () => installed() === NEW);
-await until('Opening again', 30, running);
+await until('Opening again', 30, () => running() && mainWindowShown());
+const runs = powershell('(Get-Process pomodoro).MainModule.FileVersionInfo.ProductVersion');
+assert(runs === NEW, `Version ${runs} was opened instead of ${NEW}`);
 await sleep(3000);
 assertDataKept(`After the update to ${NEW}`);
 const last = readData().history.at(-1);

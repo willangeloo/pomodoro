@@ -40,8 +40,6 @@ export function UpdatesSection({ app, state }: { app: App; state: AppState }) {
 }
 
 function Status({ app, update }: { app: App; update: UpdateState }) {
-  const endBlock = useEndBlock(app, t.endBlock);
-  const install = () => endBlock.ask(() => void app.installUpdate());
   const step = nextStep(update.phase);
   const text = statusText(update);
   return (
@@ -50,24 +48,25 @@ function Status({ app, update }: { app: App; update: UpdateState }) {
       <div role="status" data-testid="update-status">
         {text && <p>{text}</p>}
         {'notes' in update && update.notes && <p class="release-notes">{update.notes}</p>}
-        {/* One button that stays in its place for every step: the second click of a double click must not
-            hit something else, and the keyboard focus stays. */}
-        {step && (
+        {/* One button in one place: the second click of a double click on Download must not hit something
+            else, and the keyboard focus stays. */}
+        {(step === 'download' || step === 'cancel') && (
           <button
             type="button"
-            class={step === 'cancel' ? '' : 'primary'}
-            onClick={once(() => {
-              if (step === 'download') void app.downloadUpdate();
-              else if (step === 'cancel') app.cancelDownload();
-              else install();
-            })}
+            class={step === 'download' ? 'primary' : ''}
+            onClick={once(() => (step === 'download' ? void app.downloadUpdate() : app.cancelDownload()))}
           >
             {t[step]}
           </button>
         )}
-        {update.phase === 'ready' && <p class="muted">{t.ifNotReopened}</p>}
+        {/* Not in the place of Cancel, which may be clicked just when the download ends. */}
+        {step === 'install' && (
+          <>
+            <p class="muted">{t.ifNotReopened}</p>
+            <InstallButton app={app} />
+          </>
+        )}
       </div>
-      {endBlock.dialog}
     </div>
   );
 }
