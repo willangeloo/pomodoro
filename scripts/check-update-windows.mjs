@@ -59,11 +59,13 @@ async function start(env = {}) {
     stdio: 'ignore',
     env: { ...process.env, ...env },
   }).unref();
+  let page;
   await until('Reaching the page of the app', 40, async () => {
     browser = await chromium.connectOverCDP('http://127.0.0.1:9222').catch(() => undefined);
-    return browser !== undefined;
+    page = browser?.contexts()[0]?.pages()[0];
+    if (!page) await browser?.close(); // Too early: connect again.
+    return page !== undefined;
   });
-  const page = browser.contexts()[0].pages()[0];
   page.setDefaultTimeout(15_000);
   const go = (name) => page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
   await go('Settings');
