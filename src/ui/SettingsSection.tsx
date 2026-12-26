@@ -1,25 +1,35 @@
-import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useId, useRef, useState } from 'preact/hooks';
 import type { App } from '../core/app';
 import type { BackupError } from '../core/backup';
 import type { FilePort } from '../core/ports';
-import { LIMITS, type NumberSetting } from '../core/settings';
-import type { Settings, Theme, UserData } from '../core/types';
+import { EXTRA_MINUTES } from '../core/settings';
+import type { AppData, ExtraMinutes, Theme, UserData } from '../core/types';
 import { strings } from '../i18n';
-import { Dialog } from './Dialog';
+import { ConfirmDialog } from './ConfirmDialog';
 import { once } from './once';
+import { ProfilesSection } from './ProfilesSection';
 
 const t = strings.settings;
-const NUMBERS: NumberSetting[] = ['focusMinutes', 'shortBreakMinutes', 'longBreakMinutes', 'longBreakInterval'];
 const THEMES: Theme[] = ['system', 'light', 'dark'];
 
-export function SettingsSection({ app, settings, files }: { app: App; settings: Settings; files: FilePort }) {
+export function SettingsSection({ app, data, files }: { app: App; data: AppData; files: FilePort }) {
+  const { settings } = data;
   return (
     <>
-      <h2>{t.timerHeading}</h2>
+      <ProfilesSection app={app} data={data} />
+
+      <h2>{t.blocksHeading}</h2>
       <div class="settings-grid">
-        {NUMBERS.map((key) => (
-          <NumberField key={key} app={app} setting={key} value={settings[key]} />
-        ))}
+        <MinutesField
+          label={t.delayMinutes}
+          value={settings.delayMinutes}
+          onChange={(delayMinutes) => app.updateSettings({ delayMinutes })}
+        />
+        <MinutesField
+          label={t.quickBreakMinutes}
+          value={settings.quickBreakMinutes}
+          onChange={(quickBreakMinutes) => app.updateSettings({ quickBreakMinutes })}
+        />
       </div>
       <Switch label={t.autoStart} on={settings.autoStart} onChange={(autoStart) => app.updateSettings({ autoStart })} />
 
@@ -48,44 +58,24 @@ export function SettingsSection({ app, settings, files }: { app: App; settings: 
   );
 }
 
-function NumberField({ app, setting, value }: { app: App; setting: NumberSetting; value: number }) {
-  const { min, max } = LIMITS[setting];
-  const [refused, setRefused] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
+interface MinutesProps {
+  label: string;
+  value: ExtraMinutes;
+  onChange: (minutes: ExtraMinutes) => void;
+}
+
+function MinutesField({ label, value, onChange }: MinutesProps) {
   const id = useId();
-
-  // Not `value={value}`: that would undo what the user is typing at every tick of the clock.
-  useLayoutEffect(() => {
-    field.current!.value = String(value);
-  }, [value]);
-
-  const save = (input: HTMLInputElement) => {
-    if (input.value === String(value)) return;
-    const accepted = app.updateSettings({ [setting]: Number(input.value) });
-    setRefused(!accepted);
-    // Shows the value in use: the old one, or for example 5 instead of 05.
-    input.value = String(app.state.data.settings[setting]);
-  };
-
   return (
     <div class="field">
-      <label for={id}>{t[setting]}</label>
-      <input
-        ref={field}
-        id={id}
-        type="number"
-        min={min}
-        max={max}
-        step={1}
-        aria-describedby={refused ? `${id}-error` : undefined}
-        onChange={(event) => save(event.currentTarget)}
-        onKeyDown={(event) => event.key === 'Enter' && save(event.currentTarget)}
-      />
-      {refused && (
-        <p id={`${id}-error`} class="error" role="alert">
-          {t.range(min, max)}
-        </p>
-      )}
+      <label for={id}>{label}</label>
+      <select id={id} value={value} onChange={(event) => onChange(EXTRA_MINUTES[event.currentTarget.selectedIndex]!)}>
+        {EXTRA_MINUTES.map((minutes) => (
+          <option key={minutes} value={minutes}>
+            {t.minutes(minutes)}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
@@ -158,25 +148,19 @@ function DataTools({ app, files }: { app: App; files: FilePort }) {
         </p>
       )}
       {pending && (
-        <Dialog heading={t.importHeading} onClose={() => setPending(null)}>
-          <p>{t.importBody(pending.tasks.length, pending.history.length)}</p>
-          <div class="form-actions">
-            <button type="button" onClick={() => setPending(null)}>
-              {t.cancel}
-            </button>
-            <button
-              type="button"
-              class="primary"
-              onClick={() => {
-                app.restore(pending);
-                setPending(null);
-                setMessage({ ok: true, text: t.importDone });
-              }}
-            >
-              {t.importConfirm}
-            </button>
-          </div>
-        </Dialog>
+        <ConfirmDialog
+          heading={t.importHeading}
+          confirm={t.importConfirm}
+          cancel={t.cancel}
+          onClose={() => setPending(null)}
+          onConfirm={() => {
+            app.restore(pending);
+            setPending(null);
+            setMessage({ ok: true, text: t.importDone });
+          }}
+        >
+          {t.importBody(pending.presets.length, pending.history.length)}
+        </ConfirmDialog>
       )}
     </>
   );

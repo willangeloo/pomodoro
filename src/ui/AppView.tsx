@@ -4,59 +4,70 @@ import type { FilePort } from '../core/ports';
 import { strings } from '../i18n';
 import { HistorySection } from './HistorySection';
 import { useAppState, useSpaceKey } from './hooks';
+import { PresetsSection } from './PresetsSection';
 import { SettingsSection } from './SettingsSection';
-import { TasksSection } from './TasksSection';
 import { TimerPanel } from './TimerPanel';
 
-const SECTIONS = ['tasks', 'history', 'settings'] as const;
+const PAGES = ['timer', 'tasks', 'history', 'settings'] as const;
 
 export function AppView({ app, files }: { app: App; files: FilePort }) {
   const state = useAppState(app);
-  const [section, setSection] = useState<(typeof SECTIONS)[number]>('tasks');
+  const [page, setPage] = useState<(typeof PAGES)[number]>('timer');
   useSpaceKey(app);
 
   document.documentElement.dataset.theme = state.data.settings.theme;
 
+  if (state.compact) {
+    return (
+      <div class="layout compact">
+        <TimerPanel app={app} state={state} view="compact" />
+      </div>
+    );
+  }
   return (
-    <div class={state.compact ? 'layout compact' : 'layout'}>
-      {state.notice && !state.compact && (
+    <div class="layout">
+      {state.notice && (
         <div class="notice" role="alert">
           <p>{noticeText(state.notice)}</p>
-          {/* Stays while nothing is being saved, so that nobody works on without knowing. */}
-          {!(state.notice.type === 'dataUnreadable' && state.notice.copy === null) && (
+          {!savingIsOff(state.notice) && (
             <button type="button" onClick={() => app.dismissNotice()}>
               {strings.notice.dismiss}
             </button>
           )}
         </div>
       )}
-      <TimerPanel app={app} state={state} />
-      {!state.compact && (
-        <div class="content">
-          <nav aria-label={strings.nav.label}>
-            {SECTIONS.map((name) => (
-              <button
-                key={name}
-                type="button"
-                aria-current={section === name ? 'page' : undefined}
-                onClick={() => setSection(name)}
-              >
-                {strings.nav[name]}
-              </button>
-            ))}
-          </nav>
-          <main>
-            {section === 'tasks' && <TasksSection app={app} data={state.data} />}
-            {section === 'history' && <HistorySection data={state.data} />}
-            {section === 'settings' && <SettingsSection app={app} settings={state.data.settings} files={files} />}
-          </main>
-        </div>
+      <nav aria-label={strings.nav.label}>
+        {PAGES.map((name) => (
+          <button key={name} type="button" aria-current={page === name ? 'page' : undefined} onClick={() => setPage(name)}>
+            {strings.nav[name]}
+          </button>
+        ))}
+      </nav>
+      {/* The key makes a new panel, so that nothing of one view is left in the other. */}
+      <TimerPanel key={page === 'timer' ? 'full' : 'slim'} app={app} state={state} view={page === 'timer' ? 'full' : 'slim'} />
+      {page !== 'timer' && (
+        <main>
+          {page === 'tasks' && <PresetsSection app={app} data={state.data} onLoaded={() => setPage('timer')} />}
+          {page === 'history' && <HistorySection data={state.data} />}
+          {page === 'settings' && <SettingsSection app={app} data={state.data} files={files} />}
+        </main>
       )}
     </div>
   );
 }
 
+/** Then the notice stays, so that nobody works on without knowing. */
+function savingIsOff(notice: Notice): boolean {
+  return notice.type === 'copyFailed' || (notice.type === 'dataUnreadable' && notice.copy === null);
+}
+
 function noticeText(notice: Notice): string {
-  if (notice.type === 'saveFailed') return strings.notice.saveFailed;
-  return notice.copy === null ? strings.notice.unreadableNotMoved : strings.notice.unreadable(notice.copy);
+  switch (notice.type) {
+    case 'saveFailed':
+      return strings.notice.saveFailed;
+    case 'copyFailed':
+      return strings.notice.copyFailed;
+    case 'dataUnreadable':
+      return notice.copy === null ? strings.notice.unreadableNotMoved : strings.notice.unreadable(notice.copy);
+  }
 }

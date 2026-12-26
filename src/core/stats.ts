@@ -5,7 +5,7 @@ export interface DayTotal {
   day: Date;
   /** Completed focus blocks. */
   blocks: number;
-  /** Focused minutes in completed blocks. */
+  /** Focused minutes in completed blocks and short starts. */
   minutes: number;
 }
 
@@ -23,7 +23,7 @@ function totals(history: FocusRecord[], firstDay: Date, count: number): DayTotal
     // A block counts on the local day it started.
     const total = byDay.get(localDay(record.startedAt).getTime());
     if (!total) continue;
-    total.blocks += 1;
+    if (record.kind === 'focus') total.blocks += 1;
     total.minutes += record.actualMs / 60_000;
   }
   return days;
@@ -44,12 +44,12 @@ export function last7Days(history: FocusRecord[], now: number): DayTotal[] {
   return totals(history, localDay(now, -6), 7);
 }
 
-/** 'all', 'none' (blocks without a task) or a task id. */
-export type HistoryFilter = { type: 'all' } | { type: 'none' } | { type: 'task'; id: string };
+/** 'all', 'none' (blocks without a preset) or a preset's id. */
+export type HistoryFilter = { type: 'all' } | { type: 'none' } | { type: 'preset'; id: string };
 
 /** Most recent start first. */
 export function historyList(history: FocusRecord[], filter: HistoryFilter): FocusRecord[] {
   return history
-    .filter((r) => filter.type === 'all' || r.taskId === (filter.type === 'task' ? filter.id : null))
+    .filter((r) => filter.type === 'all' || r.taskId === (filter.type === 'preset' ? filter.id : null))
     .sort((a, b) => b.startedAt - a.startedAt);
 }

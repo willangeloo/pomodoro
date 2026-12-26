@@ -42,6 +42,13 @@ fn set_aside_data(app: AppHandle) -> Result<String, String> {
         .map_err(text)
 }
 
+#[tauri::command]
+fn keep_copy(app: AppHandle, label: String) -> Result<String, String> {
+    storage::keep_copy(&data_dir(&app)?, &label)
+        .map(|path| path.display().to_string())
+        .map_err(text)
+}
+
 /// Asks where to save a text file; returns false when the user cancels.
 #[tauri::command]
 async fn save_text_file(
@@ -107,6 +114,7 @@ pub fn run() {
             load_data,
             save_data,
             set_aside_data,
+            keep_copy,
             save_text_file,
             notify,
             set_title,

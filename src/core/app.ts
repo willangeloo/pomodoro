@@ -2,24 +2,37 @@ import { strings } from '../i18n';
 import { type BackupResult, readBackup, writeBackup } from './backup';
 import { historyToCsv } from './csv';
 import type { Deps } from './ports';
-import { DEFAULT_SETTINGS, isAllowed, LIMITS, type NumberSetting } from './settings';
-import { checkTask, type TaskError } from './tasks';
+import { checkPreset, type PresetError, type PresetFields } from './presets';
+import { checkProfile, type ProfileError, type ProfileFields, STANDARD, STANDARD_ID } from './profiles';
+import { DEFAULT_SETTINGS, EXTRA_MINUTES } from './settings';
 import * as timer from './timer';
-import type { AppData, BlockKind, FocusRecord, Settings, Task, UserData } from './types';
+import type { AppData, BlockKind, FocusRecord, Preset, Profile, Settings, TimerState, UserData } from './types';
 import { isObject, parseAppData, parseJson } from './validate';
+import { convertAppData } from './version1';
 
-export type { TaskError };
+export type { PresetError, PresetFields, ProfileError, ProfileFields };
 
 /** Shown inside the app when a block ends by itself. */
 export interface BlockAlert {
   ended: BlockKind;
   next: BlockKind;
+  /** What is left of the next block. */
   nextMs: number;
+}
+
+/** What Delay needs to go on with the block that just ended. Never saved. */
+interface EndedBlock {
+  before: TimerState;
+  recordId: string | null;
+  /** Null: until another action. */
+  availableUntil: number | null;
 }
 
 export type Notice =
   /** The data file could not be read; `copy` says where the copy is (null: it could not be moved, so saving is off). */
   | { type: 'dataUnreadable'; copy: string | null }
+  /** Older data could not be copied before converting it, so saving is off. */
+  | { type: 'copyFailed' }
   | { type: 'saveFailed' };
 
 export interface AppState {
@@ -29,23 +42,43 @@ export interface AppState {
   compact: boolean;
 }
 
-const DATA_VERSION = 1;
+const DATA_VERSION = 2;
 /** While a block runs, the time is saved this often, in case the app is closed or crashes. */
 const HEARTBEAT_MS = 30_000;
+/** How long a block can still be delayed when the next one started by itself. */
+const DELAY_AFTER_AUTO_START_MS = 60_000;
+const MINUTE_MS = 60_000;
 
-function emptyData(): AppData {
+function rulesOf({ settings, profiles, activeProfileId, presets, loadedPresetId }: UserData): timer.Rules {
+  const profile = profiles.find((p) => p.id === activeProfileId) ?? STANDARD;
   return {
-    settings: DEFAULT_SETTINGS,
-    tasks: [],
-    activeTaskId: null,
-    history: [],
-    timer: timer.initialTimer(DEFAULT_SETTINGS),
+    profile,
+    plannedBlocks: presets.find((p) => p.id === loadedPresetId)?.blocks ?? profile.longBreakInterval,
+    quickBreakMinutes: settings.quickBreakMinutes,
+    shortStart: settings.shortStart,
   };
 }
 
-function parseSaved(text: string): AppData | null {
+const withFreshTimer = (data: UserData): AppData => ({ ...data, timer: timer.freshTimer(rulesOf(data)) });
+
+const emptyData = (): AppData =>
+  withFreshTimer({
+    settings: DEFAULT_SETTINGS,
+    profiles: [STANDARD],
+    activeProfileId: STANDARD_ID,
+    presets: [],
+    loadedPresetId: null,
+    history: [],
+  });
+
+/** `converted` is true for data of version 1. */
+function parseSaved(text: string): { data: AppData; converted: boolean } | null {
   const file = parseJson(text)?.value;
-  return isObject(file) && file.version === DATA_VERSION ? parseAppData(file) : null;
+  if (!isObject(file)) return null;
+  const converted = file.version === 1;
+  if (!converted && file.version !== DATA_VERSION) return null;
+  const data = converted ? convertAppData(file) : parseAppData(file);
+  return data && { data, converted };
 }
 
 /** The whole application without its user interface. Call `tick()` about four times a second while running. */
@@ -61,7 +94,8 @@ export class App {
   /** The last clock reading, to notice a clock that was moved back. */
   private lastNow = 0;
   private saved: Promise<void> = Promise.resolve();
-  /** False when the unreadable file is still in place and must not be overwritten. */
+  private endedBlock: EndedBlock | null = null;
+  /** False when the file in place must not be overwritten, because there is no copy of it. */
   private canSave = true;
 
   private constructor(
@@ -73,10 +107,17 @@ export class App {
   static async load(deps: Deps): Promise<App> {
     const app = new App(deps, { data: emptyData(), alert: null, notice: null, compact: false });
     const text = await deps.storage.load().catch(() => undefined);
-    const data = typeof text === 'string' ? parseSaved(text) : null;
-    if (data) {
-      app.current.data = data;
-      app.finishBlock(timer.recover(data.timer, data.settings));
+    const saved = typeof text === 'string' ? parseSaved(text) : null;
+    if (saved) {
+      if (saved.converted) {
+        app.canSave = await deps.storage.keepCopy('v1').then(
+          () => true,
+          () => false,
+        );
+        if (!app.canSave) app.set({ notice: { type: 'copyFailed' } });
+      }
+      app.current = { ...app.current, data: saved.data };
+      app.finishBlock(timer.recover(saved.data.timer, app.rules));
     } else if (text !== null) {
       const copy = await deps.storage.setAside().catch(() => null);
       app.canSave = copy !== null;
@@ -106,6 +147,48 @@ export class App {
     return timer.formatTime(timer.remainingMs(this.data.timer, this.deps.now()));
   }
 
+  get profile(): Profile {
+    return this.rules.profile;
+  }
+
+  /** The loaded preset. */
+  get preset(): Preset | null {
+    return this.data.presets.find((p) => p.id === this.data.loadedPresetId) ?? null;
+  }
+
+  /** Focus blocks in one run. */
+  get plannedBlocks(): number {
+    return this.rules.plannedBlocks;
+  }
+
+  /** True when a fresh start would end something: ask first. */
+  get blockInProgress(): boolean {
+    const { status, waitingFocus } = this.data.timer;
+    return status !== 'idle' || waitingFocus !== null;
+  }
+
+  get canDelay(): boolean {
+    return timer.canDelay(this.data.timer, this.delayMs);
+  }
+
+  get canDelayEnded(): boolean {
+    const ended = this.endedBlock;
+    if (!ended || !timer.canDelay(ended.before, this.delayMs)) return false;
+    return ended.availableUntil === null || this.deps.now() < ended.availableUntil;
+  }
+
+  get canQuickBreak(): boolean {
+    return this.data.timer.kind === 'focus' && this.data.timer.status !== 'idle';
+  }
+
+  private get rules(): timer.Rules {
+    return rulesOf(this.data);
+  }
+
+  private get delayMs(): number {
+    return this.data.settings.delayMinutes * MINUTE_MS;
+  }
+
   // Timer
 
   tick(): void {
@@ -123,13 +206,12 @@ export class App {
 
   start(): void {
     if (this.endIfDue()) return;
-    this.set({ alert: null });
-    this.change({ timer: timer.start(this.data.timer, this.deps.now()) });
+    this.act({ timer: timer.start(this.data.timer, this.deps.now()) });
   }
 
   pause(): void {
     if (this.endIfDue()) return;
-    this.change({ timer: timer.pause(this.data.timer, this.deps.now()) });
+    this.act({ timer: timer.pause(this.data.timer, this.deps.now()) });
   }
 
   toggle(): void {
@@ -137,20 +219,64 @@ export class App {
     else this.start();
   }
 
-  skip(): void {
-    if (this.endIfDue()) return;
-    const wasRunning = this.data.timer.status === 'running';
-    this.set({ alert: null });
-    this.finishBlock(timer.skip(this.data.timer, this.data.settings, this.deps.now()));
-    if (wasRunning && this.data.settings.autoStart) this.start();
+  /** Ends the block and starts the next one. When the time was already up, starts what follows. */
+  leap(): void {
+    if (this.endIfDue()) return this.start();
+    this.act(timer.leap(this.data.timer, this.rules, this.deps.now()));
   }
 
   reset(): void {
     if (this.endIfDue()) return;
-    this.finishBlock(timer.reset(this.data.timer, this.data.settings, this.deps.now()));
+    this.act(timer.reset(this.data.timer, this.rules, this.deps.now()));
+  }
+
+  /** Makes the current block longer. */
+  delay(): void {
+    if (this.endIfDue() || !this.canDelay) return;
+    this.act({ timer: timer.delay(this.data.timer, this.delayMs) });
+  }
+
+  /** Goes on with the block that just ended, as if it had been longer. */
+  delayEnded(): void {
+    if (this.endIfDue() || !this.canDelayEnded) return;
+    const { before, recordId } = this.endedBlock!;
+    const history = this.data.history.filter((r) => r.id !== recordId);
+    const goOn = timer.goOn(before, this.data.timer, this.delayMs, this.deps.now());
+    this.set({ data: { ...this.data, history } });
+    this.act({ timer: goOn });
+  }
+
+  quickBreak(): void {
+    if (this.endIfDue() || !this.canQuickBreak) return;
+    this.act({ timer: timer.quickBreak(this.data.timer, this.rules, this.deps.now()) });
+  }
+
+  newRun(): void {
+    this.freshStart({});
+  }
+
+  /** Has an effect only before the first block has started. */
+  setShortStart(shortStart: boolean): void {
+    if (this.data.timer.fresh) this.changeRules({ settings: { ...this.data.settings, shortStart } });
+  }
+
+  /** The block in progress still belongs to the preset and profile it was started with. */
+  private freshStart(patch: Partial<UserData>): void {
+    this.endIfDue();
+    this.act(timer.abandon(this.data.timer, this.rules, this.deps.now()));
+    const data = { ...this.data, ...patch };
+    this.change(withFreshTimer(data));
+  }
+
+  /** The user did something with the timer: the alert has done its work. */
+  private act({ timer: next, ended = null }: { timer: TimerState; ended?: timer.Ended | null }): void {
+    this.endedBlock = null;
+    this.set({ alert: null });
+    this.finishBlock({ timer: next, ended });
   }
 
   dismissAlert(): void {
+    this.endedBlock = null;
     this.set({ alert: null });
   }
 
@@ -173,26 +299,39 @@ export class App {
     this.lastNow = now;
     if (followed !== this.data.timer) this.change({ timer: followed });
     const { timer: t, settings } = this.data;
-    const transition = timer.finishIfDue(t, settings, now);
+    const transition = timer.finishIfDue(t, this.rules, now);
     if (!transition) return false;
+    if (t.kind === 'shortStart') {
+      this.finishBlock(transition);
+      return true;
+    }
     const next = settings.autoStart ? timer.start(transition.timer, now) : transition.timer;
-    this.set({ alert: { ended: t.kind, next: next.kind, nextMs: next.plannedMs } });
-    this.finishBlock({ ...transition, timer: next });
+    this.set({ alert: { ended: t.kind, next: next.kind, nextMs: timer.remainingMs(next, now) } });
+    const recordId = this.finishBlock({ ...transition, timer: next });
+    this.endedBlock = {
+      before: t,
+      recordId,
+      availableUntil: settings.autoStart ? now + DELAY_AFTER_AUTO_START_MS : null,
+    };
     this.announce();
     return true;
   }
 
-  private finishBlock({ timer: next, ended }: timer.Transition): void {
-    const { history, tasks, activeTaskId } = this.data;
-    if (!ended) return this.change({ timer: next });
-    const task = tasks.find((t) => t.id === activeTaskId);
+  /** Returns the id of the history entry, if there is one. */
+  private finishBlock({ timer: next, ended }: timer.Transition): string | null {
+    if (!ended) {
+      this.change({ timer: next });
+      return null;
+    }
+    const { preset } = this;
     const record: FocusRecord = {
       id: this.deps.newId(),
       ...ended,
-      taskId: task?.id ?? null,
-      taskName: task?.name ?? null,
+      taskId: preset?.id ?? null,
+      taskName: preset?.name ?? null,
     };
-    this.change({ timer: next, history: [...history, record] });
+    this.change({ timer: next, history: [...this.data.history, record] });
+    return record.id;
   }
 
   /** Sound and notification are independent: if one fails, the other still happens. */
@@ -217,76 +356,120 @@ export class App {
 
   // Settings
 
-  /** Returns false, changing nothing, when a number is outside its limits. */
-  updateSettings(patch: Partial<Settings>): boolean {
+  /** Returns false, changing nothing, when a number is not one of the choices. */
+  updateSettings(patch: Partial<Omit<Settings, 'shortStart'>>): boolean {
     this.endIfDue();
     const settings = { ...this.data.settings, ...patch };
-    const numbers = Object.keys(LIMITS) as NumberSetting[];
-    if (!numbers.every((key) => isAllowed(key, settings[key]))) return false;
-    this.change({ settings, timer: timer.applySettings(this.data.timer, settings) });
+    if (![settings.delayMinutes, settings.quickBreakMinutes].every((m) => EXTRA_MINUTES.includes(m))) return false;
+    this.change({ settings, timer: timer.applyRules(this.data.timer, rulesOf({ ...this.data, settings })) });
     return true;
   }
 
-  // Tasks: a returned error means nothing changed.
+  // Profiles and presets: a returned error means nothing changed.
 
-  addTask(name: string, estimate: number | null): TaskError | null {
-    const trimmed = name.trim();
-    const error = checkTask(trimmed, estimate);
-    if (error) return error;
-    const task: Task = { id: this.deps.newId(), name: trimmed, estimate, done: false };
-    this.change({ tasks: [...this.data.tasks, task] });
-    return null;
-  }
-
-  editTask(id: string, name: string, estimate: number | null): TaskError | null {
-    const trimmed = name.trim();
-    const error = checkTask(trimmed, estimate);
-    if (error) return error;
-    this.patchTask(id, { name: trimmed, estimate });
-    this.change({ history: this.data.history.map((r) => (r.taskId === id ? { ...r, taskName: trimmed } : r)) });
-    return null;
-  }
-
-  deleteTask(id: string): void {
+  selectProfile(id: string): void {
     this.endIfDue();
-    const { tasks, activeTaskId } = this.data;
-    this.change({
-      tasks: tasks.filter((t) => t.id !== id),
-      activeTaskId: activeTaskId === id ? null : activeTaskId,
+    if (this.data.profiles.some((p) => p.id === id)) this.changeRules({ activeProfileId: id });
+  }
+
+  addProfile(fields: ProfileFields): ProfileError | null {
+    const profile = { ...fields, name: fields.name.trim(), id: this.deps.newId() };
+    const error = checkProfile(profile, this.data.profiles);
+    if (!error) this.change({ profiles: [...this.data.profiles, profile] });
+    return error;
+  }
+
+  /** The Standard profile keeps its name. */
+  editProfile(id: string, fields: ProfileFields): ProfileError | null {
+    this.endIfDue();
+    const name = id === STANDARD_ID ? STANDARD.name : fields.name.trim();
+    const profile = { ...fields, name, id };
+    const error = checkProfile(profile, this.data.profiles.filter((p) => p.id !== id));
+    if (!error) this.changeRules({ profiles: this.data.profiles.map((p) => (p.id === id ? profile : p)) });
+    return error;
+  }
+
+  /** Whatever used the profile uses Standard from now on. */
+  deleteProfile(id: string): void {
+    this.endIfDue();
+    const { profiles, presets, activeProfileId } = this.data;
+    if (id === STANDARD_ID || !profiles.some((p) => p.id === id)) return;
+    this.changeRules({
+      profiles: profiles.filter((p) => p.id !== id),
+      presets: presets.map((p) => (p.profileId === id ? { ...p, profileId: STANDARD_ID } : p)),
+      activeProfileId: activeProfileId === id ? STANDARD_ID : activeProfileId,
     });
   }
 
-  /** Swaps the task with the previous (-1) or next (1) task that has the same done state. */
-  moveTask(id: string, by: -1 | 1): void {
-    const tasks = [...this.data.tasks];
-    const from = tasks.findIndex((t) => t.id === id);
-    const task = tasks[from];
-    if (!task) return;
-    let to = from + by;
-    while (tasks[to] && tasks[to]!.done !== task.done) to += by;
-    const other = tasks[to];
-    if (!other) return;
-    tasks[from] = other;
-    tasks[to] = task;
-    this.change({ tasks });
+  addPreset(fields: PresetFields): PresetError | null {
+    const preset = this.cleanPreset(this.deps.newId(), fields);
+    const error = checkPreset(preset.name, preset.blocks);
+    if (!error) this.change({ presets: [...this.data.presets, preset] });
+    return error;
   }
 
-  /** Done tasks cannot be active. */
-  setActiveTask(id: string | null): void {
+  /** The history follows a new name. A new profile is used at once if the preset is loaded. */
+  editPreset(id: string, fields: PresetFields): PresetError | null {
     this.endIfDue();
-    if (id !== null && !this.data.tasks.some((t) => t.id === id && !t.done)) return;
-    this.change({ activeTaskId: id });
+    const old = this.data.presets.find((p) => p.id === id);
+    const preset = this.cleanPreset(id, fields);
+    const error = checkPreset(preset.name, preset.blocks);
+    if (error || !old) return error;
+    const { presets, history, loadedPresetId, activeProfileId } = this.data;
+    const newProfile = id === loadedPresetId && preset.profileId !== old.profileId;
+    this.changeRules({
+      presets: presets.map((p) => (p.id === id ? preset : p)),
+      history: history.map((r) => (r.taskId === id ? { ...r, taskName: preset.name } : r)),
+      activeProfileId: newProfile ? preset.profileId : activeProfileId,
+    });
+    return null;
   }
 
-  /** Marking the active task done leaves no task active. */
-  setTaskDone(id: string, done: boolean): void {
+  /** Its past blocks stay in the history. */
+  deletePreset(id: string): void {
     this.endIfDue();
-    this.patchTask(id, { done });
-    if (done && this.data.activeTaskId === id) this.change({ activeTaskId: null });
+    const { presets, loadedPresetId } = this.data;
+    this.changeRules({
+      presets: presets.filter((p) => p.id !== id),
+      loadedPresetId: loadedPresetId === id ? null : loadedPresetId,
+    });
   }
 
-  private patchTask(id: string, patch: Partial<Task>): void {
-    this.change({ tasks: this.data.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
+  /** Swaps the preset with the previous (-1) or next (1) one. */
+  movePreset(id: string, by: -1 | 1): void {
+    const presets = [...this.data.presets];
+    const from = presets.findIndex((p) => p.id === id);
+    const preset = presets[from];
+    const other = presets[from + by];
+    if (!preset || !other) return;
+    presets[from] = other;
+    presets[from + by] = preset;
+    this.change({ presets });
+  }
+
+  /** A fresh start with this preset and its profile, or without a preset. */
+  loadPreset(id: string | null): void {
+    const preset = this.data.presets.find((p) => p.id === id);
+    if (preset) this.freshStart({ loadedPresetId: preset.id, activeProfileId: preset.profileId });
+    else if (id === null && this.preset) this.freshStart({ loadedPresetId: null });
+  }
+
+  private cleanPreset(id: string, { name, blocks, profileId }: PresetFields): Preset {
+    const known = this.data.profiles.some((p) => p.id === profileId);
+    return { id, name: name.trim(), blocks, profileId: known ? profileId : STANDARD_ID };
+  }
+
+  /** For changes that may affect the timer. Delay cannot go back to a block that followed other rules. */
+  private changeRules(patch: Partial<UserData>): void {
+    const before = this.rules;
+    const data = { ...this.data, ...patch };
+    const after = rulesOf(data);
+    const same =
+      before.profile === after.profile &&
+      before.plannedBlocks === after.plannedBlocks &&
+      data.loadedPresetId === this.data.loadedPresetId;
+    if (!same) this.endedBlock = null;
+    this.change({ ...patch, timer: timer.applyRules(this.data.timer, after) });
   }
 
   // Export and import
@@ -304,10 +487,11 @@ export class App {
     return readBackup(text);
   }
 
-  /** Replaces tasks, history and settings, and resets the timer to a fresh focus block. */
+  /** Replaces everything. A block in progress is not kept. */
   restore(data: UserData): void {
+    this.endedBlock = null;
     this.set({ alert: null });
-    this.change({ ...data, timer: timer.initialTimer(data.settings) });
+    this.change(withFreshTimer(data));
   }
 
   // State, saving and window title

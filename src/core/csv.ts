@@ -1,11 +1,11 @@
 import type { FocusRecord } from './types';
 
-const HEADER = ['start', 'end', 'planned_minutes', 'actual_minutes', 'task', 'status'];
+const HEADER = ['start', 'end', 'planned_minutes', 'actual_minutes', 'task', 'status', 'kind'];
 const BYTE_ORDER_MARK = '\uFEFF';
 
 /**
  * CSV (RFC 4180, CRLF line ends, UTF-8 byte order mark so that Excel shows accents), oldest first.
- * Times are local, "YYYY-MM-DD HH:MM:SS"; minutes have at most 2 decimals; no task is an empty field.
+ * Times are local, "YYYY-MM-DD HH:MM:SS"; minutes have at most 2 decimals; no preset is an empty "task".
  */
 export function historyToCsv(history: FocusRecord[]): string {
   const rows = history.map((r) => [
@@ -15,6 +15,7 @@ export function historyToCsv(history: FocusRecord[]): string {
     minutes(r.actualMs),
     r.taskName ?? '',
     r.status,
+    r.kind === 'focus' ? 'focus' : 'short_start',
   ]);
   return BYTE_ORDER_MARK + [HEADER, ...rows].map((row) => row.map(quote).join(',') + '\r\n').join('');
 }

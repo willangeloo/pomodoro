@@ -91,14 +91,14 @@ function Week({ data, now }: { data: AppData; now: number }) {
 
 function parseFilter(value: string): HistoryFilter {
   if (value === 'all' || value === 'none') return { type: value };
-  return { type: 'task', id: value.slice('task:'.length) };
+  return { type: 'preset', id: value.slice('preset:'.length) };
 }
 
 function BlockList({ data }: { data: AppData }) {
   const [filter, setFilter] = useState('all');
   const [limit, setLimit] = useState(PAGE);
   const id = useId();
-  // Every task that has blocks, also deleted ones, with its latest name.
+  // Every preset that has blocks, also deleted ones, with its latest name.
   const names = new Map(data.history.flatMap((r) => (r.taskId === null ? [] : [[r.taskId, r.taskName ?? '']])));
   const records = historyList(data.history, parseFilter(filter));
 
@@ -115,10 +115,10 @@ function BlockList({ data }: { data: AppData }) {
             setLimit(PAGE);
           }}
         >
-          <option value="all">{t.allTasks}</option>
-          <option value="none">{t.noTask}</option>
-          {[...names].map(([taskId, name]) => (
-            <option key={taskId} value={`task:${taskId}`}>
+          <option value="all">{t.allPresets}</option>
+          <option value="none">{t.noPreset}</option>
+          {[...names].map(([presetId, name]) => (
+            <option key={presetId} value={`preset:${presetId}`}>
               {name}
             </option>
           ))}
@@ -128,8 +128,9 @@ function BlockList({ data }: { data: AppData }) {
       <ul class="records" data-testid="history-list">
         {records.slice(0, limit).map((r) => (
           <li key={r.id}>
-            <span class="wrap">{r.taskName ?? t.noTask}</span>
+            <span class="wrap">{r.taskName ?? t.noPreset}</span>
             <span class="muted">
+              {r.kind === 'shortStart' && `${strings.block.shortStart} · `}
               {formatDayTime(r.startedAt)}
               {' · '}
               {t.duration(formatMinutes(r.actualMs / 60_000), formatMinutes(r.plannedMs / 60_000))}

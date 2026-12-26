@@ -8,7 +8,13 @@ export const en = {
   locale: 'en',
   appName: 'Pomodoro',
 
-  block: { focus: 'Focus', shortBreak: 'Short break', longBreak: 'Long break' },
+  block: {
+    focus: 'Focus',
+    shortStart: 'Short start',
+    shortBreak: 'Short break',
+    longBreak: 'Long break',
+    quickBreak: 'Quick break',
+  },
   title: (time: string, block: string) => `${time} · ${block}`,
 
   timer: {
@@ -17,12 +23,22 @@ export const en = {
     start: 'Start',
     pause: 'Pause',
     resume: 'Resume',
-    skip: 'Skip',
+    leap: 'Leap',
+    leapHint: 'Jump to the next block',
+    delay: (minutes: number) => `Delay +${minutes} min`,
+    quickBreak: 'Quick break',
     reset: 'Reset',
-    cycle: (done: number, total: number) => `${done} of ${total}`,
-    cycleLabel: (done: number, total: number) => `${done} of ${total} focus blocks completed in this cycle`,
-    workingOn: (task: string) => `Working on: ${task}`,
-    noTask: 'No active task',
+    newRun: 'New run',
+    shortStart: 'Short start',
+    shortStartHint: (minutes: number) => `Begin with ${minutes} min to warm up, then go straight into focus`,
+    profile: 'Profile',
+    profileDetails: (focus: number, shortBreak: number, longBreak: number) =>
+      `Focus ${focus} · Short break ${shortBreak} · Long break ${longBreak} min`,
+    run: (run: number, done: number, planned: number) => `Run ${run} · ${done} / ${planned}`,
+    runLabel: (run: number, done: number, planned: number) => `Run ${run}: ${done} of ${planned} focus blocks completed`,
+    towardsLongBreak: (done: number, total: number) => `${done} of ${total} focus blocks towards the long break`,
+    noPresetLoaded: 'No preset loaded',
+    noPreset: 'No preset',
     compact: 'Compact window',
     exitCompact: 'Full window',
     spaceHint: 'Press Space to start or pause',
@@ -34,50 +50,82 @@ export const en = {
     dismiss: 'Dismiss',
   },
 
+  endBlock: {
+    heading: 'End the current block?',
+    body: 'A fresh start ends the block in progress. A focus block that is not finished is saved as interrupted.',
+    confirm: 'End block',
+    cancel: 'Cancel',
+  },
+
   notice: {
     unreadable: (copy: string) =>
       `Your saved data could not be read, so the app started empty. The unreadable data was kept here: ${copy}`,
     unreadableNotMoved:
       'Your saved data could not be read or copied. The app started empty and will not save anything, so that the file is not overwritten.',
+    copyFailed:
+      'Your data from the previous version could not be copied to a safe place. You can use the app, but it will not save anything, so that your data is not lost.',
     saveFailed: 'Your latest changes could not be saved. Check that the disk is not full.',
     dismiss: 'Dismiss',
   },
 
-  nav: { label: 'Sections', tasks: 'Tasks', history: 'History', settings: 'Settings' },
+  nav: { label: 'Pages', timer: 'Timer', tasks: 'Tasks', history: 'History', settings: 'Settings' },
 
-  tasks: {
+  presets: {
     heading: 'Tasks',
-    name: 'Task name',
-    estimate: 'Estimated blocks',
-    optional: 'optional',
-    add: 'Add task',
-    empty: 'No tasks yet. Add one to see where your focus time goes.',
-    doneHeading: (tasks: number) => `Done (${tasks})`,
-    progress: (done: number, estimate: number | null) => (estimate === null ? `${done}` : `${done} / ${estimate}`),
-    progressLabel: (done: number, estimate: number | null) =>
-      estimate === null ? `${count(done, 'focus block', 'focus blocks')} completed` : `${done} of ${estimate} estimated focus blocks completed`,
-    activate: (name: string) => `Activate ${name}`,
-    deactivate: (name: string) => `Deactivate ${name}`,
-    activateShort: 'Activate',
-    deactivateShort: 'Deactivate',
-    active: 'Active',
-    markDone: (name: string) => `Mark ${name} as done`,
-    markNotDone: (name: string) => `Mark ${name} as not done`,
+    name: 'Preset name',
+    blocks: 'Focus blocks',
+    profile: 'Profile',
+    add: 'Add preset',
+    empty: 'No presets yet. Add one for work you do often: a name, a number of focus blocks and a timer profile.',
+    details: (blocks: number, profile: string) => `${count(blocks, 'block', 'blocks')} · ${profile}`,
+    loaded: 'Loaded',
+    load: (name: string) => `Load ${name}`,
     moveUp: (name: string) => `Move ${name} up`,
     moveDown: (name: string) => `Move ${name} down`,
     edit: (name: string) => `Edit ${name}`,
     remove: (name: string) => `Delete ${name}`,
-    editHeading: 'Edit task',
+    editHeading: 'Edit preset',
     save: 'Save',
     cancel: 'Cancel',
-    deleteHeading: 'Delete this task?',
-    deleteBody: (name: string) => `“${name}” will be removed from your tasks. Its past focus blocks stay in the history.`,
-    deleteConfirm: 'Delete task',
+    deleteHeading: 'Delete this preset?',
+    deleteBody: (name: string) => `“${name}” will be removed from your presets. Its past focus blocks stay in the history.`,
+    deleteConfirm: 'Delete preset',
     errors: {
-      nameEmpty: 'Enter a task name.',
+      nameEmpty: 'Enter a name.',
       nameTooLong: 'Use 200 characters or fewer.',
-      estimateOutOfRange: 'Enter a whole number from 1 to 20, or leave it empty.',
+      blocksOutOfRange: 'Enter a whole number from 1 to 20.',
     },
+  },
+
+  profiles: {
+    heading: 'Timer profiles',
+    hint: 'Choose a profile on the Timer page, or give each preset its own.',
+    details: (focus: number, shortBreak: number, longBreak: number, interval: number) =>
+      `Focus ${focus} · Short break ${shortBreak} · Long break ${longBreak} min, after ${interval} focus blocks`,
+    add: 'Add profile',
+    addHeading: 'Add profile',
+    editHeading: 'Edit profile',
+    edit: (name: string) => `Edit ${name}`,
+    remove: (name: string) => `Delete ${name}`,
+    name: 'Profile name',
+    focusMinutes: 'Focus (minutes)',
+    shortBreakMinutes: 'Short break (minutes)',
+    longBreakMinutes: 'Long break (minutes)',
+    longBreakInterval: 'Long break after (focus blocks)',
+    range: (min: number, max: number) => `Enter a whole number from ${min} to ${max}.`,
+    errors: {
+      nameEmpty: 'Enter a name.',
+      nameTooLong: 'Use 40 characters or fewer.',
+      nameTaken: 'Another profile has this name.',
+    },
+    save: 'Save',
+    cancel: 'Cancel',
+    deleteHeading: 'Delete this profile?',
+    deleteBody: (name: string, presets: number) =>
+      `“${name}” will be removed. ${
+        presets === 0 ? 'No preset uses it.' : `${count(presets, 'preset uses', 'presets use')} it and will change to Standard.`
+      }`,
+    deleteConfirm: 'Delete profile',
   },
 
   history: {
@@ -92,8 +140,8 @@ export const en = {
     chartBar: (day: string, minutes: string) => `${day}: ${minutes} minutes`,
     list: 'Focus blocks',
     filter: 'Show',
-    allTasks: 'All focus blocks',
-    noTask: 'No task',
+    allPresets: 'All focus blocks',
+    noPreset: 'No preset',
     empty: 'No focus blocks here yet.',
     completed: 'Completed',
     interrupted: 'Interrupted',
@@ -102,12 +150,10 @@ export const en = {
   },
 
   settings: {
-    timerHeading: 'Timer',
-    focusMinutes: 'Focus (minutes)',
-    shortBreakMinutes: 'Short break (minutes)',
-    longBreakMinutes: 'Long break (minutes)',
-    longBreakInterval: 'Long break after (focus blocks)',
-    range: (min: number, max: number) => `Enter a whole number from ${min} to ${max}. The previous value was kept.`,
+    blocksHeading: 'During a block',
+    delayMinutes: 'Delay',
+    quickBreakMinutes: 'Quick break',
+    minutes: (minutes: number) => `${minutes} minutes`,
     autoStart: 'Start the next block automatically',
     alertsHeading: 'Alerts',
     muted: 'Mute sound',
@@ -122,8 +168,8 @@ export const en = {
     exported: 'File saved.',
     exportFailed: 'The file could not be saved.',
     importHeading: 'Replace your data?',
-    importBody: (tasks: number, blocks: number) =>
-      `The backup has ${count(tasks, 'task', 'tasks')} and ${count(blocks, 'focus block', 'focus blocks')}. Importing it replaces your current tasks, history and settings, and resets the timer.`,
+    importBody: (presets: number, blocks: number) =>
+      `The backup has ${count(presets, 'preset', 'presets')} and ${count(blocks, 'history entry', 'history entries')}. Importing it replaces your current presets, profiles, history and settings. A block in progress is discarded.`,
     importConfirm: 'Replace my data',
     importDone: 'Backup imported.',
     importErrors: {

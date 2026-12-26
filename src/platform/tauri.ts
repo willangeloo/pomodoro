@@ -10,6 +10,7 @@ export const tauriPlatform: Platform = {
     load: () => invoke<string | null>('load_data'),
     save: (contents) => invoke('save_data', { contents }),
     setAside: () => invoke<string>('set_aside_data'),
+    keepCopy: (label) => invoke<string>('keep_copy', { label }),
   },
   notifier: {
     show: (title, body) => invoke('notify', { title, body }),
