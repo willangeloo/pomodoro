@@ -7,7 +7,7 @@
 
 ## Next step
 
-Version 0.3.0 is in a pull request. The owner creates the update key (`docs/RELEASING.md`, "Update key") and sends the **public** key; it goes into `src-tauri/tauri.conf.json` before the merge. Then the owner merges, creates the release `v0.3.0` and approves the signing. After that, check the public installer and `latest.json`. Later: a small 0.3.1 to try the update button for real.
+Version 0.3.0 is in a pull request, with the owner's public update key. The owner merges, creates the release `v0.3.0` and approves the signing. After that, check the public installer and `latest.json`. Later: a small 0.3.1 to try the update button for real.
 
 ## Milestones
 
