@@ -1,12 +1,15 @@
 import { strings } from '../i18n';
+import { Alarm } from './alarm';
 import { type BackupResult, readBackup, writeBackup } from './backup';
 import { historyToCsv } from './csv';
+import { type DeviceEvent, type PopupContent, type PopupView, SmallWindow } from './popup';
 import type { Deps } from './ports';
 import { checkPreset, type PresetError, type PresetFields } from './presets';
 import { checkProfile, type ProfileError, type ProfileFields, STANDARD, STANDARD_ID } from './profiles';
-import { DEFAULT_SETTINGS, EXTRA_MINUTES } from './settings';
+import { DEFAULT_DEVICE, DEFAULT_SETTINGS, EXTRA_MINUTES } from './settings';
 import * as timer from './timer';
-import type { AppData, BlockKind, FocusRecord, Preset, Profile, Settings, TimerState, UserData } from './types';
+import type { AppData, BlockKind, DeviceData, FocusRecord, Preset, Profile, Settings, TimerState, UserData } from './types';
+import { type UpdateState, Updates } from './updates';
 import { isObject, parseAppData, parseJson } from './validate';
 import { convertAppData } from './version1';
 
@@ -40,6 +43,7 @@ export interface AppState {
   alert: BlockAlert | null;
   notice: Notice | null;
   compact: boolean;
+  update: UpdateState;
 }
 
 const DATA_VERSION = 2;
@@ -48,6 +52,7 @@ const HEARTBEAT_MS = 30_000;
 /** How long a block can still be delayed when the next one started by itself. */
 const DELAY_AFTER_AUTO_START_MS = 60_000;
 const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
 
 function rulesOf({ settings, profiles, activeProfileId, presets, loadedPresetId }: UserData): timer.Rules {
   const profile = profiles.find((p) => p.id === activeProfileId) ?? STANDARD;
@@ -59,17 +64,24 @@ function rulesOf({ settings, profiles, activeProfileId, presets, loadedPresetId 
   };
 }
 
-const withFreshTimer = (data: UserData): AppData => ({ ...data, timer: timer.freshTimer(rulesOf(data)) });
+const withFreshTimer = (data: UserData, device: DeviceData): AppData => ({
+  ...data,
+  device,
+  timer: timer.freshTimer(rulesOf(data)),
+});
 
 const emptyData = (): AppData =>
-  withFreshTimer({
-    settings: DEFAULT_SETTINGS,
-    profiles: [STANDARD],
-    activeProfileId: STANDARD_ID,
-    presets: [],
-    loadedPresetId: null,
-    history: [],
-  });
+  withFreshTimer(
+    {
+      settings: DEFAULT_SETTINGS,
+      profiles: [STANDARD],
+      activeProfileId: STANDARD_ID,
+      presets: [],
+      loadedPresetId: null,
+      history: [],
+    },
+    DEFAULT_DEVICE,
+  );
 
 /** `converted` is true for data of version 1. */
 function parseSaved(text: string): { data: AppData; converted: boolean } | null {
@@ -97,15 +109,30 @@ export class App {
   private endedBlock: EndedBlock | null = null;
   /** False when the file in place must not be overwritten, because there is no copy of it. */
   private canSave = true;
+  private readonly alarm: Alarm;
+  private readonly smallWindow: SmallWindow | null;
+  private readonly updates: Updates | null;
 
   private constructor(
     private readonly deps: Deps,
     private current: AppState,
-  ) {}
+  ) {
+    this.alarm = new Alarm(deps.sound, deps.volume);
+    this.smallWindow =
+      deps.popup && new SmallWindow(deps.popup, (view) => this.popupContent(view), () => this.notifyAlert());
+    this.updates =
+      deps.updates && new Updates(deps.updates, () => this.current.update, (update) => this.set({ update }));
+  }
 
   /** Reads the saved data. Never rejects: unreadable data is set aside and reported in `notice`. */
   static async load(deps: Deps): Promise<App> {
-    const app = new App(deps, { data: emptyData(), alert: null, notice: null, compact: false });
+    const app = new App(deps, {
+      data: emptyData(),
+      alert: null,
+      notice: null,
+      compact: false,
+      update: { phase: 'idle' },
+    });
     const text = await deps.storage.load().catch(() => undefined);
     const saved = typeof text === 'string' ? parseSaved(text) : null;
     if (saved) {
@@ -191,7 +218,34 @@ export class App {
 
   // Timer
 
+  // What this system can do
+
+  get hasSmallWindow(): boolean {
+    return this.smallWindow !== null;
+  }
+
+  get canLowerVolume(): boolean {
+    return this.deps.volume !== null;
+  }
+
+  get canUpdate(): boolean {
+    return this.updates !== null;
+  }
+
+  /** How often `tick` has to be called at the moment; 0: it can wait. */
+  get tickMs(): 0 | 50 | 250 {
+    const window = this.smallWindow?.tickMs ?? 0;
+    return window === 0 && (this.data.timer.status === 'running' || this.alarm.active) ? 250 : window;
+  }
+
   tick(): void {
+    this.tickTimer();
+    const now = this.deps.now();
+    this.alarm.tick(now);
+    this.smallWindow?.tick(now);
+  }
+
+  private tickTimer(): void {
     const now = this.deps.now();
     if (this.failedAt !== null && Math.abs(now - this.failedAt) >= HEARTBEAT_MS) this.save(false);
     if (this.endIfDue()) return;
@@ -266,17 +320,21 @@ export class App {
     this.endIfDue();
     this.act(timer.abandon(this.data.timer, this.rules, this.deps.now()));
     const data = { ...this.data, ...patch };
-    this.change(withFreshTimer(data));
+    this.change(withFreshTimer(data, data.device));
   }
 
   /** The user did something with the timer: the alert has done its work. */
   private act({ timer: next, ended = null }: { timer: TimerState; ended?: timer.Ended | null }): void {
+    this.alarm.stop();
+    this.smallWindow?.dropTimeUp();
     this.endedBlock = null;
-    this.set({ alert: null });
+    this.current = { ...this.current, alert: null };
     this.finishBlock({ timer: next, ended });
   }
 
   dismissAlert(): void {
+    this.alarm.stop();
+    this.smallWindow?.dropTimeUp();
     this.endedBlock = null;
     this.set({ alert: null });
   }
@@ -297,6 +355,10 @@ export class App {
   private endIfDue(): boolean {
     const now = this.deps.now();
     const followed = timer.followClock(this.data.timer, this.lastNow, now);
+    if (now < this.lastNow) {
+      this.alarm.shift(now - this.lastNow);
+      this.smallWindow?.shift(now - this.lastNow);
+    }
     this.lastNow = now;
     if (followed !== this.data.timer) this.change({ timer: followed });
     const { timer: t, settings } = this.data;
@@ -307,7 +369,9 @@ export class App {
       return true;
     }
     const next = settings.autoStart ? timer.start(transition.timer, now) : transition.timer;
-    this.set({ alert: { ended: t.kind, next: next.kind, nextMs: timer.remainingMs(next, now) } });
+    this.smallWindow?.dropAnnouncements();
+    const alert = { ended: t.kind, next: next.kind, nextMs: timer.remainingMs(next, now) };
+    this.current = { ...this.current, alert };
     const recordId = this.finishBlock({ ...transition, timer: next });
     this.endedBlock = {
       before: t,
@@ -335,24 +399,135 @@ export class App {
     return record.id;
   }
 
-  /** Sound and notification are independent: if one fails, the other still happens. */
+  /** Sound and message are independent: if one fails, the other still happens. */
   private announce(): void {
-    const { alert, data } = this.current;
+    const { muted, repeatSound, lowerVolume, autoStart, timeUp } = this.data.settings;
+    const now = this.deps.now();
+    if (!muted) this.alarm.start(now, { repeat: repeatSound && !autoStart, lower: lowerVolume });
+    if (!this.smallWindow) this.notifyAlert();
+    else if (timeUp && !this.deps.window.isInFront()) this.smallWindow.showTimeUp(now, autoStart);
+  }
+
+  private notifyAlert(): void {
+    const { alert } = this.current;
     if (!alert) return;
-    if (!data.settings.muted) {
-      try {
-        this.deps.sound.play();
-      } catch {
-        // No audio device: the notification and the alert in the app remain.
-      }
-    }
     const title = strings.alert.title(strings.block[alert.ended]);
     const body = strings.alert.body(strings.block[alert.next], timer.formatTime(alert.nextMs));
+    this.notify(title, body);
+  }
+
+  private notify(title: string, body: string): void {
     try {
       this.deps.notifier.show(title, body).catch(() => undefined);
     } catch {
       // Notifications are blocked: the sound and the alert in the app remain.
     }
+  }
+
+  // Tray icon and small window
+
+  handle(event: DeviceEvent): void {
+    switch (event) {
+      case 'trayEnter':
+      case 'trayLeave':
+      case 'popupEnter':
+      case 'popupLeave':
+        this.smallWindow?.pointer(event, this.deps.now());
+        return this.emit();
+      case 'windowChanged':
+        if (this.deps.window.isInFront()) this.smallWindow?.dropAnnouncements();
+        return this.emit();
+      case 'hiddenToTray':
+        if (this.data.device.trayHintShown) return;
+        this.notify(strings.tray.hintTitle, strings.tray.hintBody);
+        return this.change({ device: { ...this.data.device, trayHintShown: true } });
+    }
+    const timeUp = this.smallWindow?.view === 'timeUp';
+    this.alarm.stop();
+    switch (event) {
+      case 'toggle':
+        return this.toggle();
+      case 'leap':
+        return this.leap();
+      case 'delay':
+        return timeUp ? this.delayEnded() : this.delay();
+      case 'quickBreak':
+        return this.quickBreak();
+      case 'startNext':
+        return this.start();
+      case 'close':
+        this.smallWindow?.dropTimeUp();
+        return this.emit();
+    }
+  }
+
+  /** Any click or key in the main window. */
+  touched(): void {
+    if (!this.alarm.active) return;
+    this.alarm.stop();
+    this.emit();
+  }
+
+  private popupContent(view: PopupView): PopupContent {
+    const { settings, timer: t } = this.data;
+    const timeUp = view === 'timeUp';
+    return {
+      view,
+      theme: settings.theme,
+      kind: t.kind,
+      status: t.status,
+      timeLeft: this.timeLeft,
+      run: t.run,
+      doneInRun: t.doneInRun,
+      plannedBlocks: this.plannedBlocks,
+      delayMinutes: settings.delayMinutes,
+      canDelay: timeUp ? this.canDelayEnded : this.canDelay,
+      canQuickBreak: this.canQuickBreak,
+      alert: timeUp ? this.current.alert : null,
+      canStartNext: timeUp && t.status === 'idle',
+    };
+  }
+
+  // Updates
+
+  /** To be called once, when the window is on screen. */
+  opened(): void {
+    const { checkUpdates, lastUpdateCheckAt: last } = this.data.device;
+    const now = this.deps.now();
+    if (checkUpdates && (last === null || last > now || now - last >= DAY_MS)) void this.check(true);
+  }
+
+  checkForUpdates(): Promise<void> {
+    return this.check(false);
+  }
+
+  downloadUpdate(): Promise<void> {
+    return this.updates?.startDownload() ?? Promise.resolve();
+  }
+
+  cancelDownload(): void {
+    this.updates?.cancel();
+  }
+
+  /** Ends the block in progress, saves everything and closes the app to install the new version. */
+  async installUpdate(): Promise<void> {
+    await this.updates?.install(async () => {
+      this.alarm.stop();
+      if (this.blockInProgress) this.newRun();
+      this.save();
+      await this.whenSaved();
+      return this.canSave && this.failedAt === null;
+    });
+  }
+
+  setCheckUpdates(checkUpdates: boolean): void {
+    this.change({ device: { ...this.data.device, checkUpdates } });
+  }
+
+  private async check(automatic: boolean): Promise<void> {
+    await this.updates?.check(automatic, () =>
+      this.change({ device: { ...this.data.device, lastUpdateCheckAt: this.deps.now() } }),
+    );
   }
 
   // Settings
@@ -362,6 +537,7 @@ export class App {
     this.endIfDue();
     const settings = { ...this.data.settings, ...patch };
     if (![settings.delayMinutes, settings.quickBreakMinutes].every((m) => EXTRA_MINUTES.includes(m))) return false;
+    if (settings.muted) this.alarm.stop();
     this.change({ settings, timer: timer.applyRules(this.data.timer, rulesOf({ ...this.data, settings })) });
     return true;
   }
@@ -490,9 +666,11 @@ export class App {
 
   /** Replaces everything. A block in progress is not kept. */
   restore(data: UserData): void {
+    this.alarm.stop();
+    this.smallWindow?.dropAnnouncements();
     this.endedBlock = null;
-    this.set({ alert: null });
-    this.change(withFreshTimer(data));
+    this.current = { ...this.current, alert: null };
+    this.change(withFreshTimer(data, this.data.device));
   }
 
   // State, saving and window title
@@ -513,7 +691,21 @@ export class App {
   }
 
   private emit(): void {
+    this.showInSmallWindow();
     for (const listener of this.listeners) listener();
+  }
+
+  private showInSmallWindow(): void {
+    if (!this.smallWindow) return;
+    const { timer: t, settings } = this.data;
+    const now = this.deps.now();
+    this.smallWindow.watchBlock(
+      t,
+      timer.remainingMs(t, now),
+      now,
+      () => settings.balloon && !this.deps.window.isInFront(),
+    );
+    this.smallWindow.render();
   }
 
   /** Returns true when the title, and so the visible time, changed. */

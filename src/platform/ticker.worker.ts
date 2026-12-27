@@ -2,7 +2,7 @@
 // slowed down to once a minute. The message only means "look at the clock now".
 let interval: ReturnType<typeof setInterval> | undefined;
 
-self.onmessage = (event: MessageEvent<boolean>) => {
+self.onmessage = (event: MessageEvent<number>) => {
   clearInterval(interval);
-  if (event.data) interval = setInterval(() => self.postMessage(null), 250);
+  if (event.data > 0) interval = setInterval(() => self.postMessage(null), event.data);
 };

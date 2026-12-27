@@ -1,6 +1,6 @@
 [package]
 name = "pomodoro"
-version = "0.2.0"
+version = "0.3.0"
 description = "A small, private, offline focus timer"
 license = "MIT"
 edition = "2021"
@@ -14,12 +14,28 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 tauri = { version = "2.13.1", features = [] }
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-notification = "2.8.1"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2.5.5"
+
+[target.'cfg(windows)'.dependencies]
+reqwest = { version = "0.13", default-features = false }
+tauri = { version = "2.13.1", features = ["tray-icon"] }
+tokio = { version = "1", default-features = false, features = ["rt"] }
+# Windows checks the connection itself (native-tls); the installer is not a zip file.
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls", "system-proxy"] }
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_System_Com",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [profile.release]
 codegen-units = 1

@@ -16,6 +16,12 @@ jobs:
         run: |
           test "v$(jq -r .version package.json)" = "$GITHUB_REF_NAME"
           grep -qx "version = \"${GITHUB_REF_NAME#v}\"" src-tauri/Cargo.toml
+      - name: The app has the public key for updates
+        run: |
+          if [ -z "$(jq -r .plugins.updater.pubkey src-tauri/tauri.conf.json)" ]; then
+            echo '::error::plugins.updater.pubkey in src-tauri/tauri.conf.json is empty. See "Update key" in docs/RELEASING.md.'
+            exit 1
+          fi
 
   ci:
     needs: version
@@ -46,6 +52,62 @@ jobs:
             case "$GITHUB_REF_NAME" in v0.*) beta=' (beta)' ;; *) beta='' ;; esac
             gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "Pomodoro $GITHUB_REF_NAME$beta" --notes-file CHANGELOG.md
           fi
+          # When this is run again, the old information does not fit the new installer.
+          gh release delete-asset "$GITHUB_REF_NAME" latest.json --yes 2> /dev/null || true
           gh release upload "$GITHUB_REF_NAME" installers/* --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Waits for the owner's click on Approve. The only job that sees the key: it checks out nothing and runs
+  # only Tauri's signing tool, whose files are pinned by their hashes (the same version as in package-lock.json).
+  sign:
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: installer-nsis, path: installer }
+      - name: Get the signing tool
+        run: |
+          get() {
+            curl -fsSL --retry 5 "https://registry.npmjs.org/@tauri-apps/$1/-/$1-2.13.1.tgz" -o tool.tgz
+            echo "$2  tool.tgz" | sha512sum -c -
+            mkdir -p "tool/node_modules/@tauri-apps/$1"
+            tar -xzf tool.tgz -C "tool/node_modules/@tauri-apps/$1" --strip-components 1
+          }
+          get cli bd667058a4289d8563f36296c4b5d77d8e2feb06a8e77b7ec85683bf07bec2276ca31ed4276c8997333f44a3c54728cd001920f514c6ea6ed0a6b999bb21e4ee
+          get cli-linux-x64-gnu cf08c58ce8a9773d97e96f47efbc824063d53eb1f2eea4217982b35575d7a10477f485ac4aaca582380867e6adabf1cea1a10cca7e4ec6786080782307b36052
+      - name: Sign the installer
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo '::error::The secret TAURI_SIGNING_PRIVATE_KEY is missing in the environment "release". See docs/RELEASING.md.'
+            exit 1
+          fi
+          node tool/node_modules/@tauri-apps/cli/tauri.js signer sign --app-version "${GITHUB_REF_NAME#v}" installer/*-setup.exe > /dev/null
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - uses: actions/upload-artifact@v7
+        with: { name: signature, path: installer/*.sig, if-no-files-found: error, overwrite: true }
+
+  # Last: from now on the apps find the new version.
+  announce:
+    needs: sign
+    if: ${{ !cancelled() && needs.sign.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: signature, path: signature }
+      - name: Check the published installer and tell the apps about it
+        run: |
+          gh release download "$GITHUB_REF_NAME" --pattern '*-setup.exe' --dir published
+          folder="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          node scripts/update-info.mjs published/*-setup.exe signature/*.sig "${GITHUB_REF_NAME#v}" "$folder" > latest.json
+          gh release upload "$GITHUB_REF_NAME" latest.json --clobber
         env:
           GH_TOKEN: ${{ github.token }}

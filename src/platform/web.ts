@@ -1,4 +1,4 @@
-import type { Platform } from './platform';
+import type { Platform, PopupLink } from './platform';
 
 const KEY = 'pomodoro.data';
 
@@ -31,6 +31,7 @@ export const webPlatform: Platform = {
   window: {
     setTitle: (title) => void (document.title = title),
     setCompact: () => undefined,
+    isInFront: () => true,
   },
   files: {
     saveText: async (name, contents) => {
@@ -43,5 +44,33 @@ export const webPlatform: Platform = {
       return true;
     },
   },
+  popup: null,
+  volume: null,
+  updates: null,
+  listen: () => undefined,
   ready: () => undefined,
+};
+
+declare global {
+  interface Window {
+    /** Set by tests before the page loads, in place of what only the desktop app has. */
+    testDevice?: Partial<Pick<Platform, 'popup' | 'volume' | 'updates' | 'listen'>> & { isInFront?: () => boolean };
+  }
+}
+
+export function browserPlatform(): Platform {
+  const { isInFront = webPlatform.window.isInFront, ...device } = window.testDevice ?? {};
+  return { ...webPlatform, ...device, window: { ...webPlatform.window, isInFront } };
+}
+
+export const webPopup: PopupLink = {
+  listen(show) {
+    const onMessage = ({ data }: MessageEvent) => {
+      if (data && 'popup' in data) show(data.popup);
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  },
+  drawn: () => undefined,
+  report: (detail) => void window.dispatchEvent(new CustomEvent('popup-event', { detail })),
 };

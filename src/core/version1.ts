@@ -2,7 +2,7 @@
 
 import { BLOCKS, checkPreset } from './presets';
 import { STANDARD, STANDARD_ID } from './profiles';
-import { DEFAULT_SETTINGS } from './settings';
+import { DEFAULT_DEVICE, DEFAULT_SETTINGS } from './settings';
 import type { AppData, Preset, TimerState, UserData } from './types';
 import {
   amount,
@@ -85,5 +85,5 @@ export function convertUserData(value: unknown): UserData | null {
 }
 
 export function convertAppData(value: unknown): AppData | null {
-  return orNull(() => ({ ...userData(value), timer: timer(object(value).timer) }));
+  return orNull(() => ({ ...userData(value), device: DEFAULT_DEVICE, timer: timer(object(value).timer) }));
 }

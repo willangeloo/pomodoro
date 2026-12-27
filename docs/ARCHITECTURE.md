@@ -6,18 +6,27 @@ src/i18n/       every text the user sees
 src/ui/         Preact components; read the state, call methods of App
 src/platform/   the device: tauri.ts (desktop), web.ts (browser), sound, ticker
 src/main.tsx    puts them together
-src-tauri/      Rust shell: window, data file, notifications, save dialog
+src/popup.tsx   the page of the small window (popup.html)
+src-tauri/      Rust shell: windows, tray icon, data file, notifications, save dialog, volumes, updates
 ```
 
 ## How it works
 
 `App` (`src/core/app.ts`) holds one immutable state object. Each action replaces the state, tells the listeners and saves. The UI draws the state again after each change.
 
-**Time.** The timer stores when it was started and how much had run before; the time left is always calculated from the clock (`src/core/timer.ts`). A tick only means "look at the clock", so late or missed ticks do no harm. Ticks come from a Web Worker, because browsers slow down timers in hidden pages.
+**Time.** The timer stores when it was started and how much had run before; the time left is always calculated from the clock (`src/core/timer.ts`). A tick only means "look at the clock", so late or missed ticks do no harm. Ticks come from a Web Worker, because browsers slow down timers in hidden pages. `App.tickMs` says how often they are needed.
 
 **Saving.** All data is one JSON document with a `version`. The shell writes it to a temporary file and renames it. While a block runs, the time is saved every 30 seconds, so that a block cut off by closing the app can be recorded as interrupted. Data read from any file goes through `src/core/validate.ts`; data of version 1.0.0 goes through `src/core/version1.ts`, which converts it, after a copy of the file was made.
 
 **Rules.** `src/core/timer.ts` is a set of pure functions: they take a block and the rules (profile, planned blocks, quick break length) and return the next block. `App` decides when to call them. During a quick break the stopped focus block is kept inside the timer (`waitingFocus`). To delay a block that has just ended, `App` remembers the block as it was, in memory only.
+
+**Small window (Windows).** One extra window with its own page shows the mini-player, the balloon or "Time's up". `SmallWindow` (`src/core/popup.ts`) decides which one and when; like the rest of the core it has no timers and is driven by `tick`. The page only draws the content it is sent and reports clicks and the pointer. `src-tauri/src/popup.rs` creates the window when it is first needed, waits until the page has drawn, and shows it without activating it. If that takes too long, the standard notification is used.
+
+**Events from outside the main window** (tray icon, small window, window hidden or in front) all arrive in `App.handle`.
+
+**Sound.** `Alarm` (`src/core/alarm.ts`) repeats the sound and says when to lower the other programs. `src-tauri/src/volume.rs` writes down each volume before it changes it, so that a crash cannot leave a program quiet; the file `volumes.json` exists only while something is lowered.
+
+**Updates (Windows).** `Updates` (`src/core/updates.ts`) holds the steps, `src-tauri/src/update.rs` does the work with Tauri's updater. The app accepts only an installer whose signature fits the public key in `tauri.conf.json` and names the announced version. How a release is signed: [RELEASING.md](RELEASING.md). `update-test.yml` runs a real update on Windows with a throwaway key.
 
 **Boundaries.** The core reaches the device only through the interfaces in `src/core/ports.ts`:
 
@@ -28,10 +37,11 @@ src-tauri/      Rust shell: window, data file, notifications, save dialog
 | `SoundPort` | Web Audio | Web Audio |
 | `WindowPort` (title, compact) | Tauri window | page title |
 | `FilePort` (save a file) | Tauri save dialog | download |
+| `PopupPort`, `VolumePort`, `UpdatePort` | Windows only | none; tests bring their own (`window.testDevice`) |
 
 Two checks in CI protect this: `tsconfig.core.json` compiles `src/core` without browser types, and ESLint refuses imports from outside `src/core` and `src/i18n`.
 
-**Network.** The app has none: no HTTP client in the code, and the content security policy in `src-tauri/tauri.conf.json` blocks all other hosts. The page can call only the commands listed in `src-tauri/src/lib.rs`.
+**Network.** Only for updates: Rust contacts `github.com` and `*.githubusercontent.com` after a click, or at the start if the user turned that on. The pages themselves have no network: the content security policy in `src-tauri/tauri.conf.json` blocks all other hosts. They can call only the commands listed in `src-tauri/src/lib.rs`.
 
 ## Adding Android
 

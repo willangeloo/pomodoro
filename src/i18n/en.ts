@@ -48,6 +48,13 @@ export const en = {
     title: (ended: string) => `${ended} finished`,
     body: (next: string, time: string) => `Next: ${next} (${time})`,
     dismiss: 'Dismiss',
+    startNext: 'Start next',
+    close: 'Close',
+  },
+
+  tray: {
+    hintTitle: 'Pomodoro is next to the clock',
+    hintBody: 'The timer goes on. Click the icon to open the window again. If you do not see it, look behind the ^ arrow.',
   },
 
   endBlock: {
@@ -157,6 +164,10 @@ export const en = {
     autoStart: 'Start the next block automatically',
     alertsHeading: 'Alerts',
     muted: 'Mute sound',
+    repeatSound: 'Repeat the sound until I react',
+    lowerVolume: 'Lower the volume of other apps during the sound',
+    balloon: 'Show a balloon shortly before a block ends',
+    timeUp: 'Show a window when the time is up',
     appearanceHeading: 'Appearance',
     theme: 'Theme',
     themes: { system: 'Follow system', light: 'Light', dark: 'Dark' },
@@ -180,6 +191,34 @@ export const en = {
       invalidData: 'This backup is damaged or incomplete. Your data was not changed.',
     },
     cancel: 'Cancel',
+  },
+
+  updates: {
+    heading: 'Updates',
+    version: (version: string) => `Version ${version}`,
+    privacy:
+      'The app contacts GitHub only for updates. GitHub sees your internet address and that an updater is asking. No data about you or your timer is sent.',
+    check: 'Check for updates',
+    automatic: 'Check when the app opens',
+    releases: 'All releases',
+    checking: 'Checking…',
+    latest: 'You have the newest version.',
+    checkFailed: 'Could not check. Try again later.',
+    available: (version: string) => `Version ${version} is available.`,
+    show: 'Show',
+    download: 'Download',
+    downloading: (percent: number | null) => (percent === null ? 'Downloading…' : `Downloading… ${percent}%`),
+    cancel: 'Cancel',
+    downloadFailed: 'The download failed. Try again.',
+    unverified: 'The update could not be verified, so it was not installed. You can look at all releases below.',
+    ready: (version: string) => `Version ${version} is ready.`,
+    install: 'Restart and update',
+    ifNotReopened:
+      'The app closes, installs the update and opens again. If it does not open, start Pomodoro from the Start menu, or install it by hand from the page with all releases. Your data stays.',
+    installing: 'Installing…',
+    saveFailed: 'Your data could not be saved, so the update was not installed.',
+    installFailed: 'Windows did not start the installer. Try again, or install it by hand from the page with all releases.',
+    endBlock: 'The update closes the app and ends the block in progress. A focus block that is not finished is saved as interrupted.',
   },
 };
 

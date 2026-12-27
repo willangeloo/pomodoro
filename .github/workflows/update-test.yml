@@ -1,0 +1,70 @@
+name: Update test
+
+# Builds this version with a throwaway key and a local address for updates, and a second one with a higher
+# number, and lets the first update itself to the second. The real key is not needed.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Update on Windows
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: pwsh } }
+    env:
+      FILES: ${{ github.workspace }}/update-test
+      SIGNER: node_modules/@tauri-apps/cli/tauri.js
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: npm ci
+      - name: Build both versions
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          [void](New-Item -ItemType Directory $env:FILES)
+          foreach ($key in 'ours', 'other') { node $env:SIGNER signer generate --ci -p test -w "$env:FILES/$key.key" | Out-Null }
+          $updater = @{ pubkey = Get-Content -Raw "$env:FILES/ours.key.pub"; endpoints = @('http://127.0.0.1:8765/latest.json')
+              dangerousInsecureTransportProtocol = $true }
+          # So that the test can press the buttons in the page.
+          $windows = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).app.windows
+          $windows[0] | Add-Member additionalBrowserArgs '--remote-debugging-port=9222'
+          @{ plugins = @{ updater = $updater }; app = @{ windows = @($windows) } } | ConvertTo-Json -Depth 5 | Set-Content "$env:FILES/current.json"
+          @{ plugins = @{ updater = $updater }; version = '0.99.0' } | ConvertTo-Json -Depth 5 | Set-Content "$env:FILES/new.json"
+          foreach ($name in 'current', 'new') {
+            npm run tauri -- build --bundles nsis --config "$env:FILES/$name.json" -- --locked
+            Move-Item src-tauri/target/release/bundle/nsis/*-setup.exe "$env:FILES/$name.exe"
+          }
+      - name: Sign, rightly and wrongly
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          function Sign($Name, $Key, $Version, $File = 'new.exe') {
+            node $env:SIGNER signer sign -f "$env:FILES/$Key.key" -p test @Version "$env:FILES/$File" | Out-Null
+            Move-Item "$env:FILES/$File.sig" "$env:FILES/$Name.sig"
+          }
+          Sign 'new' 'ours' @('--app-version', '0.99.0')
+          Sign 'other' 'other' @('--app-version', '0.99.0')
+          Sign 'no-version' 'ours' @()
+          # Looks like a program to the app, but Windows cannot start it.
+          [IO.File]::WriteAllText("$env:FILES/no-program.exe", 'MZ' + 'x' * 5000)
+          Sign 'no-program' 'ours' @('--app-version', '0.99.0') 'no-program.exe'
+          Sign 'old-version' 'ours' @('--app-version', '0.1.0')
+          curl.exe -fsSL --retry 5 https://github.com/willangeloo/pomodoro/releases/download/v0.2.0/Pomodoro_0.2.0_x64-setup.exe -o "$env:FILES/old.exe"
+      - name: Update through the app's own buttons
+        timeout-minutes: 8
+        run: |
+          node scripts/check-update-windows.mjs $env:FILES | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Screenshot
+        if: failure()
+        run: ./scripts/screenshot-windows.ps1 "$pwd/update-failure.png"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: update-failure, path: update-failure.png, if-no-files-found: ignore }

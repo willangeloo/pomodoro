@@ -7,7 +7,7 @@
 
 ## Next step
 
-Run 1 is over. Version 0.2.0 is being built under contract 2.0; see "After the release".
+Version 0.3.0 is in a pull request, with the owner's public update key. The owner merges, creates the release `v0.3.0` and approves the signing. After that, check the public installer and `latest.json`. Later: a small 0.3.1 to try the update button for real.
 
 ## Milestones
 
@@ -155,3 +155,21 @@ See the sections above.
 | reviewer, second look at the fixes | no must-fix, no should-fix, 3 wording nits | fixed; these last wording changes were not checked again |
 
 Unrequested changes: the end message shows the new length when another profile is chosen (found by qa-tester).
+
+### Version 0.3.0
+
+| Agent | Result | Outcome |
+|---|---|---|
+| test-writer (unit) | Tests for P-F16 to P-F21 before the code | all pass |
+| test-writer (e2e) | 65 tests for the small window, sound and updates; one test pressed Start after Leap, which starts by itself | test corrected |
+| reviewer | 1 must-fix (window and tray icon gone when Windows refuses the installer), 8 should-fix, 9 nits | all fixed; tests added where the bug can be seen without Windows |
+| qa-tester | No must-fix, 4 should-fix (a double click on Download could turn on the automatic check or cancel; a failed installation was not said on other pages; gaps in the release guide and the manual checks), 6 nits | fixed, except: with the window for "Time's up" turned off there is no Windows notification either (as specified, P-F19-03), and the sound goes on when the app only comes to the front (P-F20-02 asks for a reaction) |
+| reviewer, second look at the fixes | Must-fix confirmed as fixed in the code; 2 new should-fix (a second way for the mini-player to stay open; Cancel became Restart in the same place), 7 nits | fixed, with tests; these last changes were checked only by the tests |
+
+Windows CI on the last code (commit `6b66f6e`): installer 1.51 MB; ready in 0.4 s; 66 MB of memory with and without the small window; balloon after 330.1 s of 360 s (planned 330 s); end of a hidden block noticed after 0.09 s; no connections without a click; a real update from 0.2.0 to 0.3.0 and on to a test version, with eight refused files and two failing installers.
+
+Not seen by anyone yet: sound, other programs' volumes, a real pointer on the tray icon, the look of the small window on Windows, the signing step of the release.
+
+Checked in documentation or source, not guessed: Tauri 2.13.1, tao 0.38, tray-icon 0.27 and tauri-plugin-updater 2.14.1 (source in the registry), the updater guide of Tauri.
+
+Unrequested changes: none in the app. The version test no longer names one version.

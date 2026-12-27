@@ -27,6 +27,13 @@
       "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY2Rjc3Qzk5OUY3RTg2NjkKUldScGhuNmZtWHozWmhCbVMyb1h0RWkvU2hBdkdGQ2NTVUZQUG5sRFJ5UkdBenUzMzBPMVA1ZDIK",
+      "endpoints": ["https://github.com/willangeloo/pomodoro/releases/latest/download/latest.json"],
+      "requireSignedVersion": true
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis", "deb", "dmg"],

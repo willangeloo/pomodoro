@@ -1,11 +1,24 @@
 //! The desktop shell: a window, a data file, notifications and a save dialog.
 //! All app logic is in the web code (`src/core`), see docs/ARCHITECTURE.md.
 
+mod device;
+#[cfg(windows)]
+mod popup;
 mod storage;
+#[cfg(windows)]
+mod tray;
+#[cfg(windows)]
+mod update;
+#[cfg(any(windows, test))]
+mod volume;
 #[cfg(desktop)]
 mod window;
 
-use std::{path::PathBuf, time::Duration};
+use std::{
+    path::PathBuf,
+    sync::atomic::{AtomicBool, Ordering},
+    time::Duration,
+};
 
 use tauri::{AppHandle, Manager, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
@@ -13,6 +26,9 @@ use tauri_plugin_notification::NotificationExt;
 
 /// How long to wait for the page before showing the window anyway.
 const SHOW_FALLBACK: Duration = Duration::from_secs(3);
+
+/// True when the page has asked for the window.
+static SHOWN: AtomicBool = AtomicBool::new(false);
 
 fn text(error: impl std::fmt::Display) -> String {
     error.to_string()
@@ -91,8 +107,11 @@ fn set_title(window: WebviewWindow, title: String) -> Result<(), String> {
 
 /// Called when the page has drawn its first screen; until then the window is hidden.
 #[tauri::command]
-fn show_window(window: WebviewWindow) -> Result<(), String> {
-    window.show().map_err(text)
+fn show_window(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    SHOWN.store(true, Ordering::SeqCst);
+    window.show().map_err(text)?;
+    device::report(&app, "windowChanged");
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -107,7 +126,15 @@ pub fn run() {
         }))
         .manage(window::NormalSize::default());
 
+    #[cfg(windows)]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(popup::Popup::default())
+        .manage(tray::IconPlace::default())
+        .manage(update::Updates::default());
+
     builder
+        .manage(device::Page::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
@@ -121,16 +148,65 @@ pub fn run() {
             show_window,
             #[cfg(desktop)]
             window::set_compact,
+            device::connect,
+            device::open_releases,
+            #[cfg(windows)]
+            popup::popup_open,
+            #[cfg(windows)]
+            popup::popup_update,
+            #[cfg(windows)]
+            popup::popup_close,
+            #[cfg(windows)]
+            popup::popup_listen,
+            #[cfg(windows)]
+            popup::popup_drawn,
+            #[cfg(windows)]
+            popup::popup_report,
+            #[cfg(windows)]
+            volume::system::lower_others,
+            #[cfg(windows)]
+            volume::system::restore,
+            #[cfg(windows)]
+            update::update_check,
+            #[cfg(windows)]
+            update::update_download,
+            #[cfg(windows)]
+            update::update_cancel,
+            #[cfg(windows)]
+            update::update_install,
         ])
+        .on_window_event(|window, event| {
+            #[cfg(desktop)]
+            window::on_event(window, event);
+            #[cfg(not(desktop))]
+            let _ = (window, event);
+        })
         .setup(|app| {
+            #[cfg(windows)]
+            {
+                // The timer matters more: without them the app works like on other systems.
+                if let Err(error) = tray::create(app.handle()) {
+                    eprintln!("no tray icon: {error}");
+                }
+                volume::start(app.handle())?;
+            }
             if let Some(window) = app.get_webview_window("main") {
                 std::thread::spawn(move || {
                     std::thread::sleep(SHOW_FALLBACK);
-                    let _ = window.show();
+                    // Later it would undo minimising to the tray.
+                    if !SHOWN.load(Ordering::SeqCst) {
+                        let _ = window.show();
+                    }
                 });
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("the app could not start");
+        .build(tauri::generate_context!())
+        .expect("the app could not start")
+        .run(|_app, _event| {
+            #[cfg(windows)]
+            if let tauri::RunEvent::Exit = _event {
+                volume::restore_and_wait(_app);
+            }
+        });
 }

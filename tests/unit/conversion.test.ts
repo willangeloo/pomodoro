@@ -32,7 +32,10 @@ const v1Backup = (over: object = {}) =>
   JSON.stringify({ format: 'pomodoro-backup', version: 1, exportedAt: '2026-03-10T12:00:00.000Z', ...user, ...over });
 
 const converted = {
-  settings: { delayMinutes: 3, quickBreakMinutes: 3, shortStart: false, autoStart: true, muted: true, theme: 'dark' },
+  settings: {
+    delayMinutes: 3, quickBreakMinutes: 3, shortStart: false, autoStart: true, muted: true, theme: 'dark',
+    balloon: true, timeUp: true, repeatSound: true, lowerVolume: true,
+  },
   profiles: [
     { id: 'standard', name: 'Standard', focusMinutes: 40, shortBreakMinutes: 8, longBreakMinutes: 20, longBreakInterval: 3 },
   ],
@@ -58,7 +61,11 @@ const openWith = async (text: string, change: (device: FakeDevice) => void = () 
 describe('F15 converting data from version 1.0.0', () => {
   it('P-F15-01 converts durations, tasks, active task, history and settings', async () => {
     const { device, app } = await openWith(v1());
-    expect(app.state.data).toEqual({ ...converted, timer: expect.anything() });
+    expect(app.state.data).toEqual({
+      ...converted,
+      timer: expect.anything(),
+      device: { trayHintShown: false, checkUpdates: false, lastUpdateCheckAt: null },
+    });
     expect(app.state.notice).toBeNull();
     expect(timer(app)).toMatchObject({ kind: 'focus', status: 'idle', run: 1, doneInRun: 0, completedInCycle: 0 });
     expect(app.timeLeft).toBe('40:00');
@@ -169,13 +176,14 @@ describe('F15 converting data from version 1.0.0', () => {
     expect(app.state.data.presets).toEqual([]);
   });
 
-  it('P-F15-05 the app is version 0.2.0 everywhere it is declared', () => {
+  it('P-F15-05 every place declares the same version, below 1.0', () => {
     const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-    expect(JSON.parse(read('package.json')).version).toBe('0.2.0');
+    const { version } = JSON.parse(read('package.json'));
+    expect(version).toMatch(/^0\.\d+\.\d+$/);
     // Without a version of its own, Tauri takes the one in Cargo.toml.
     const tauri = JSON.parse(read('src-tauri/tauri.conf.json')).version as string | undefined;
-    expect([undefined, '0.2.0', '../package.json']).toContain(tauri);
-    expect(read('src-tauri/Cargo.toml')).toMatch(/^version = "0\.2\.0"$/m);
+    expect([undefined, version, '../package.json']).toContain(tauri);
+    expect(read('src-tauri/Cargo.toml')).toContain(`\nversion = "${version}"\n`);
   });
 });
 

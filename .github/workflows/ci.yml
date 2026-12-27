@@ -47,3 +47,7 @@ jobs:
     name: Windows installer
     uses: ./.github/workflows/build.yml
     with: { targets: '[{"os":"windows-latest","bundle":"nsis"}]' }
+
+  update:
+    name: Update test
+    uses: ./.github/workflows/update-test.yml

@@ -80,3 +80,22 @@ Every contract id and what proves it. Test names start with the contract id.
 | P-F15-05 | unit: version numbers agree · check: `release.yml` compares them with the tag; the release page is looked at after publishing |
 | P-F15-06 | check: `scripts/check-upgrade-windows.ps1` in CI (silent installer) · manual: the installer's question |
 
+
+## Contract 2.1 (v0.3.0)
+
+"Windows CI" is `scripts/check-minimised-windows.ps1`, which uses the installed app on a Windows computer of GitHub. That computer has no sound device.
+
+| Id | Proof |
+|---|---|
+| P-F16-01, 02, 04 | Windows CI · manual |
+| P-F16-03, 05 | unit: `tray.test.ts` · e2e: `smallwindow.spec.ts` · manual: the menu |
+| P-F17-01, 02, 04 | unit: `mini-player.test.ts` · e2e: `popup.spec.ts`, `smallwindow.spec.ts` · Windows CI · manual |
+| P-F17-03 | Windows CI: focus, taskbar, place · manual: scaling |
+| P-F18-01 to 07 | unit: `balloon.test.ts` · e2e: `smallwindow.spec.ts`, `popup.spec.ts` · Windows CI |
+| P-F19-01 to 05 | unit: `time-up.test.ts` · e2e: `smallwindow.spec.ts`, `popup.spec.ts` · Windows CI |
+| P-F20-01, 02, 06, 07 | unit: `sound.test.ts` · e2e: `sound.spec.ts` |
+| P-F20-03, 04, 05 | unit: when it lowers and restores · rust: `volume.rs` (which volume goes back) · manual: real programs |
+| P-F21-01 to 05, 09 to 11 | unit: `updates.test.ts` · e2e: `updates.spec.ts` · rust: allowed addresses |
+| P-F21-06, 07, 08, 12 | unit: `updates.test.ts`, `device-data.test.ts` · check: `update-test.yml`, a real update on Windows, with all refusals |
+| P-F21-13 | unit: `update-info.test.ts` · check: the release itself |
+| N3, N5 | Windows CI: memory with the small window open, no connections without a click · e2e: no requests |

@@ -30,6 +30,13 @@ export interface Settings {
   shortStart: boolean;
   autoStart: boolean;
   muted: boolean;
+  repeatSound: boolean;
+  /** Of the other programs, while the sound plays. */
+  lowerVolume: boolean;
+  /** Shortly before a block ends. */
+  balloon: boolean;
+  /** The small window when a block has ended. */
+  timeUp: boolean;
   theme: Theme;
 }
 
@@ -86,6 +93,14 @@ export interface UserData {
   history: FocusRecord[];
 }
 
+/** Belongs to this computer: not in backups, and an import does not change it. */
+export interface DeviceData {
+  trayHintShown: boolean;
+  checkUpdates: boolean;
+  lastUpdateCheckAt: number | null;
+}
+
 export interface AppData extends UserData {
+  device: DeviceData;
   timer: TimerState;
 }
